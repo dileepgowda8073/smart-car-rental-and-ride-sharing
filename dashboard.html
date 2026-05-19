@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard — SmartRide</title>
+  <meta name="description" content="Admin dashboard for SmartRide Car Rental system showing KPIs, bookings, and fleet status."/>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+<div class="layout">
+  <div class="main-content">
+    <!-- Topbar -->
+    <header class="topbar">
+      <span class="topbar-title">📊 Dashboard Overview</span>
+      <div class="topbar-actions">
+        <span style="font-size:0.82rem;color:var(--text-muted)">🕐 <span id="liveTime"></span></span>
+        <button class="btn btn-primary btn-sm" onclick="window.location.href='bookings.html'">+ New Booking</button>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <!-- KPI Cards -->
+      <div class="grid-4 mb-24" id="kpiGrid"></div>
+
+      <!-- Charts Row -->
+      <div class="grid-2 mb-24">
+        <!-- Revenue Chart -->
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">📈 Revenue by Vehicle Type</h3>
+          </div>
+          <div class="chart-area" id="revenueChart"></div>
+        </div>
+
+        <!-- Status Donut -->
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">🗂️ Booking Status Split</h3>
+          </div>
+          <div id="statusChart" style="padding:10px 0"></div>
+        </div>
+      </div>
+
+      <!-- Recent Bookings + Fleet -->
+      <div class="grid-2">
+        <!-- Recent Bookings -->
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">📋 Recent Bookings</h3>
+            <a href="bookings.html" class="btn btn-ghost btn-sm">View All</a>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table" id="recentTable">
+              <thead>
+                <tr>
+                  <th>ID</th><th>Customer</th><th>Vehicle</th><th>Fare</th><th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="recentBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Fleet Summary -->
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">🚗 Fleet Status</h3>
+            <a href="vehicles.html" class="btn btn-ghost btn-sm">Manage</a>
+          </div>
+          <div id="fleetSummary"></div>
+
+          <div class="card-header mt-24" style="margin-bottom:12px">
+            <h3 class="card-title">👨‍✈️ Driver Availability</h3>
+          </div>
+          <div id="driverSummary"></div>
+        </div>
+      </div>
+
+      <!-- Top Performers -->
+      <div class="grid-2 mt-24">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">⭐ Top Rated Drivers</h3>
+          </div>
+          <div id="topDrivers"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">💳 Payment Methods</h3>
+          </div>
+          <div id="paymentBreakdown"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script src="js/shared.js"></script>
+<script src="js/data.js"></script>
+<script>
+injectSidebar('dashboard');
+
+// Live clock
+function updateClock() {
+  document.getElementById('liveTime').textContent = new Date().toLocaleTimeString();
+}
+setInterval(updateClock, 1000); updateClock();
+
+/* ---- KPI Cards ---- */
+const completedBookings = DB.bookings.filter(b=>b.status==='Completed').length;
+const totalRevenue      = DB.totalRevenue();
+const availVehicles     = DB.vehicles.filter(v=>v.status==='Available').length;
+const availDrivers      = DB.drivers.filter(d=>d.status==='Available').length;
+
+const kpis = [
+  { icon:'💰', label:'Total Revenue',       value:'₹'+totalRevenue.toLocaleString('en-IN',{maximumFractionDigits:0}), change:'+12% this month', up:true,  grad:'linear-gradient(90deg,#6C63FF,#9D8DFF)', bg:'rgba(108,99,255,0.15)' },
+  { icon:'📋', label:'Total Bookings',       value:DB.bookings.length,     change:`${completedBookings} completed`,  up:true,  grad:'linear-gradient(90deg,#FF6584,#FF8FA3)', bg:'rgba(255,101,132,0.15)' },
+  { icon:'🚗', label:'Available Vehicles',   value:`${availVehicles}/${DB.vehicles.length}`, change:'2 under maintenance', up:false, grad:'linear-gradient(90deg,#43E97B,#38D96C)', bg:'rgba(67,233,123,0.15)' },
+  { icon:'👨‍✈️', label:'Available Drivers',    value:`${availDrivers}/${DB.drivers.length}`,  change:'2 on active rides',   up:true,  grad:'linear-gradient(90deg,#FFB347,#FFC96F)', bg:'rgba(255,179,71,0.15)' },
+];
+document.getElementById('kpiGrid').innerHTML = kpis.map(k => `
+  <div class="stat-card" style="--grad:${k.grad};--icon-bg:${k.bg}">
+    <div class="stat-icon">${k.icon}</div>
+    <div class="stat-value">${k.value}</div>
+    <div class="stat-label">${k.label}</div>
+    <div class="stat-change ${k.up?'up':'down'}">${k.up?'↑':'↓'} ${k.change}</div>
+  </div>`).join('');
+
+/* ---- Revenue Bar Chart ---- */
+const revByType = {};
+DB.bookings.forEach(b => {
+  const type = DB.getVehicleType(b.vid);
+  revByType[type] = (revByType[type]||0) + b.fare;
+});
+const maxRev = Math.max(...Object.values(revByType));
+document.getElementById('revenueChart').innerHTML = Object.entries(revByType).map(([t,r])=>`
+  <div class="bar-col">
+    <div style="font-size:0.78rem;color:var(--text-secondary);margin-bottom:4px">₹${Math.round(r/1000)}k</div>
+    <div class="bar" style="height:${Math.round((r/maxRev)*180)}px" title="${t}: ₹${r}"></div>
+    <div class="bar-label">${t}</div>
+  </div>`).join('');
+
+/* ---- Status Chart ---- */
+const statusCounts = {};
+DB.bookings.forEach(b => statusCounts[b.status]=(statusCounts[b.status]||0)+1);
+const statusColors = { Completed:'#00C9A7', Cancelled:'#FF6584', Ongoing:'#43E97B', Confirmed:'#6C63FF', Pending:'#FFB347' };
+document.getElementById('statusChart').innerHTML = Object.entries(statusCounts).map(([s,c])=>`
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="width:10px;height:10px;border-radius:50%;background:${statusColors[s]||'#999'}"></div>
+      <span style="font-size:0.88rem">${s}</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px">
+      <div class="progress-bar" style="width:120px"><div class="progress-fill" style="width:${(c/DB.bookings.length)*100}%;background:${statusColors[s]||'var(--primary)'}"></div></div>
+      <span style="font-size:0.88rem;font-weight:700;min-width:20px;text-align:right">${c}</span>
+    </div>
+  </div>`).join('');
+
+/* ---- Recent Bookings ---- */
+document.getElementById('recentBody').innerHTML = DB.bookings.slice(-6).reverse().map(b=>`
+  <tr>
+    <td><code style="color:var(--primary);font-size:0.82rem">#${b.id}</code></td>
+    <td>${DB.getCustomerName(b.cid)}</td>
+    <td style="font-size:0.82rem">${DB.getVehicleLabel(b.vid)}</td>
+    <td style="font-weight:700">₹${b.fare}</td>
+    <td>${statusBadge(b.status)}</td>
+  </tr>`).join('');
+
+/* ---- Fleet Summary ---- */
+const fleetCounts = { Available:0, Booked:0, 'Under Maintenance':0 };
+DB.vehicles.forEach(v => fleetCounts[v.status]++);
+document.getElementById('fleetSummary').innerHTML = Object.entries(fleetCounts).map(([s,c])=>`
+  <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)">
+    <div style="display:flex;align-items:center;gap:8px">${statusBadge(s)}</div>
+    <strong style="font-size:1.1rem">${c}</strong>
+  </div>`).join('');
+
+/* ---- Driver Summary ---- */
+const drvCounts = { Available:0, 'On Ride':0, 'Off Duty':0 };
+DB.drivers.forEach(d => drvCounts[d.status]++);
+document.getElementById('driverSummary').innerHTML = Object.entries(drvCounts).map(([s,c])=>`
+  <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
+    <span style="font-size:0.88rem;color:var(--text-secondary)">${s}</span>
+    <strong>${c}</strong>
+  </div>`).join('');
+
+/* ---- Top Drivers ---- */
+const sorted = [...DB.drivers].sort((a,b)=>b.rating-a.rating).slice(0,5);
+document.getElementById('topDrivers').innerHTML = sorted.map((d,i)=>`
+  <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)">
+    <div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--accent));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.85rem;flex-shrink:0">${i+1}</div>
+    <div style="flex:1">
+      <div style="font-weight:600;font-size:0.9rem">${d.name}</div>
+      <div style="font-size:0.75rem;color:var(--text-muted)">${d.rides} rides • ${d.exp} yrs exp</div>
+    </div>
+    <div>${renderStars(d.rating)}</div>
+  </div>`).join('');
+
+/* ---- Payment Breakdown ---- */
+const pmCounts = {};
+DB.payments.forEach(p=>pmCounts[p.method]=(pmCounts[p.method]||{count:0,total:0}));
+DB.payments.filter(p=>p.status==='Completed').forEach(p=>{
+  if(!pmCounts[p.method]) pmCounts[p.method]={count:0,total:0};
+  pmCounts[p.method].count++; pmCounts[p.method].total+=p.amount;
+});
+const icons = {Online:'💳',Cash:'💵',Wallet:'👛'};
+document.getElementById('paymentBreakdown').innerHTML = Object.entries(pmCounts).map(([m,d])=>`
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border)">
+    <div style="display:flex;align-items:center;gap:10px">
+      <span style="font-size:1.3rem">${icons[m]||'💰'}</span>
+      <div>
+        <div style="font-weight:600;font-size:0.9rem">${m}</div>
+        <div style="font-size:0.75rem;color:var(--text-muted)">${d.count} transactions</div>
+      </div>
+    </div>
+    <div style="font-weight:700;color:var(--accent2)">₹${d.total.toLocaleString('en-IN',{maximumFractionDigits:0})}</div>
+  </div>`).join('');
+</script>
+</body>
+</html>

@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SmartRide — Customer Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#0F0F1A;--card:#161624;--card2:#1E1E30;--border:rgba(255,255,255,0.08);
+      --primary:#6C63FF;--accent:#FF6584;--green:#43E97B;--gold:#FFB347;
+      --text:#E2E8F0;--muted:#94A3B8;--radius:14px;--sm:8px;
+    }
+    body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+    .glow{position:fixed;inset:0;pointer-events:none;
+      background:radial-gradient(ellipse 60% 40% at 15% 15%,rgba(108,99,255,.12) 0%,transparent 60%),
+                 radial-gradient(ellipse 50% 40% at 85% 85%,rgba(255,101,132,.09) 0%,transparent 60%)}
+
+    /* ── LOGIN ── */
+    #loginPage{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;position:relative;z-index:1}
+    .login-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:40px;width:100%;max-width:420px}
+    .login-logo{text-align:center;margin-bottom:28px}
+    .login-logo .icon{width:56px;height:56px;border-radius:14px;background:linear-gradient(135deg,var(--primary),var(--accent));
+      display:flex;align-items:center;justify-content:center;font-size:1.6rem;margin:0 auto 12px}
+    .login-logo h1{font-size:1.5rem;font-weight:800}
+    .login-logo p{color:var(--muted);font-size:0.85rem;margin-top:4px}
+    .form-group{margin-bottom:16px}
+    label{display:block;font-size:0.82rem;font-weight:600;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em}
+    select,input{width:100%;padding:11px 14px;background:var(--card2);border:1px solid var(--border);border-radius:var(--sm);
+      color:var(--text);font-family:'Outfit',sans-serif;font-size:0.9rem;outline:none;transition:.2s}
+    select:focus,input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(108,99,255,.15)}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 20px;border-radius:var(--sm);
+      font-family:'Outfit',sans-serif;font-size:0.9rem;font-weight:600;cursor:pointer;border:none;transition:.25s;width:100%;margin-top:8px}
+    .btn-primary{background:linear-gradient(135deg,var(--primary),#5A52E0);color:#fff;box-shadow:0 4px 14px rgba(108,99,255,.35)}
+    .btn-primary:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(108,99,255,.5)}
+    .btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border);width:auto;padding:8px 16px}
+    .btn-ghost:hover{background:var(--card2);color:var(--text)}
+    .btn-green{background:linear-gradient(135deg,#43E97B,#38D96C);color:#111}
+    .btn-sm{padding:6px 14px;font-size:0.82rem;width:auto;margin-top:0}
+    .quick-picks{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .qp{background:var(--card2);border:1px solid var(--border);border-radius:var(--sm);padding:8px 12px;
+      cursor:pointer;font-size:0.82rem;font-weight:600;transition:.2s;display:flex;align-items:center;gap:6px;flex:1;min-width:120px}
+    .qp:hover{border-color:var(--primary);background:rgba(108,99,255,.12)}
+
+    /* ── PORTAL ── */
+    #portal{display:none;position:relative;z-index:1}
+    .portal-header{background:var(--card);border-bottom:1px solid var(--border);padding:0 24px;
+      display:flex;align-items:center;justify-content:space-between;height:60px;position:sticky;top:0;z-index:10}
+    .portal-logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1rem}
+    .portal-logo .icon{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,var(--primary),var(--accent));
+      display:flex;align-items:center;justify-content:center;font-size:1rem}
+    .user-info{display:flex;align-items:center;gap:12px}
+    .avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--accent));
+      display:flex;align-items:center;justify-content:center;font-weight:700}
+    .portal-body{max-width:960px;margin:0 auto;padding:28px 20px}
+    .section-title{font-size:1rem;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+    .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:24px}
+    .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    @media(max-width:640px){.grid-3{grid-template-columns:1fr 1fr}.grid-2{grid-template-columns:1fr}}
+    .kpi{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
+    .kpi-val{font-size:1.6rem;font-weight:800;margin-bottom:2px}
+    .kpi-lbl{font-size:0.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:20px}
+    .booking-row{display:flex;align-items:center;gap:12px;padding:12px;background:var(--card2);
+      border:1px solid var(--border);border-radius:var(--sm);margin-bottom:8px}
+    .booking-id{font-size:0.78rem;color:var(--primary);font-weight:700;font-family:monospace;min-width:36px}
+    .booking-info{flex:1;font-size:0.85rem}
+    .booking-info .route{font-weight:600;margin-bottom:2px}
+    .booking-info .meta{font-size:0.75rem;color:var(--muted)}
+    .fare{font-weight:700;color:var(--green);min-width:60px;text-align:right}
+    .badge{padding:3px 10px;border-radius:20px;font-size:0.72rem;font-weight:700;white-space:nowrap}
+    .b-completed{background:rgba(0,201,167,.15);color:#00C9A7}
+    .b-pending{background:rgba(255,179,71,.15);color:var(--gold)}
+    .b-confirmed{background:rgba(108,99,255,.15);color:var(--primary)}
+    .b-ongoing{background:rgba(67,233,123,.15);color:var(--green)}
+    .b-cancelled{background:rgba(255,101,132,.15);color:var(--accent)}
+    .stars{color:var(--gold);font-size:0.85rem;letter-spacing:1px}
+    .fare-preview{background:var(--card2);border:1px solid var(--border);border-radius:var(--sm);
+      padding:14px;margin-bottom:16px;display:none}
+    .fare-preview .amount{font-size:2rem;font-weight:800;color:var(--green)}
+    .empty{text-align:center;padding:40px;color:var(--muted);font-size:0.9rem}
+    .tab-bar{display:flex;gap:4px;background:var(--card2);border-radius:var(--sm);padding:4px;margin-bottom:20px;border:1px solid var(--border)}
+    .tab{flex:1;padding:8px;border-radius:6px;border:none;background:transparent;color:var(--muted);
+      font-family:'Outfit',sans-serif;font-size:0.85rem;font-weight:600;cursor:pointer;transition:.2s;text-align:center}
+    .tab.active{background:var(--primary);color:#fff}
+    .toast{position:fixed;bottom:24px;right:24px;background:var(--card);border:1px solid var(--border);
+      border-radius:var(--sm);padding:12px 18px;font-size:0.88rem;font-weight:600;z-index:999;
+      animation:slideIn .3s ease;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+    @keyframes slideIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+  </style>
+</head>
+<body>
+<div class="glow"></div>
+
+<!-- LOGIN PAGE -->
+<div id="loginPage">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="icon">🚗</div>
+      <h1>SmartRide</h1>
+      <p>Customer Portal — Book your ride</p>
+    </div>
+    <div class="form-group">
+      <label>Select Your Account</label>
+      <select id="loginSelect">
+        <option value="">— Choose a customer —</option>
+      </select>
+    </div>
+    <div class="quick-picks" id="quickPicks"></div>
+    <button class="btn btn-primary" style="margin-top:20px" onclick="doLogin()">🚀 Enter Portal</button>
+    <div style="text-align:center;margin-top:16px;font-size:0.78rem;color:var(--muted)">
+      Admin? <a href="index.html" style="color:var(--primary)">Go to Admin Dashboard →</a>
+    </div>
+  </div>
+</div>
+
+<!-- PORTAL -->
+<div id="portal">
+  <header class="portal-header">
+    <div class="portal-logo">
+      <div class="icon">🚗</div> SmartRide
+    </div>
+    <div class="user-info">
+      <div>
+        <div style="font-weight:700;font-size:0.9rem" id="hdrName"></div>
+        <div style="font-size:0.75rem;color:var(--muted)" id="hdrBalance"></div>
+      </div>
+      <div class="avatar" id="hdrAvatar"></div>
+      <button class="btn btn-ghost btn-sm" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <div class="portal-body">
+    <!-- KPIs -->
+    <div class="grid-3" id="portalKpis"></div>
+
+    <!-- Tabs -->
+    <div class="tab-bar">
+      <button class="tab active" onclick="showTab('bookings',this)">📋 My Bookings</button>
+      <button class="tab" onclick="showTab('newride',this)">🚕 Book a Ride</button>
+      <button class="tab" onclick="showTab('profile',this)">👤 My Profile</button>
+    </div>
+
+    <!-- Tab: My Bookings -->
+    <div id="tab-bookings">
+      <div id="myBookingsList"></div>
+    </div>
+
+    <!-- Tab: Book a Ride -->
+    <div id="tab-newride" style="display:none">
+      <div class="card">
+        <div class="section-title">🚕 Book a New Ride</div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Pickup Location</label>
+            <input type="text" id="r_pickup" placeholder="e.g. BTM Layout"/>
+          </div>
+          <div class="form-group">
+            <label>Drop Location</label>
+            <input type="text" id="r_drop" placeholder="e.g. MG Road"/>
+          </div>
+          <div class="form-group">
+            <label>Vehicle Type</label>
+            <select id="r_type" onchange="calcFare()">
+              <option value="">— Select —</option>
+              <option>Hatchback</option><option>Sedan</option>
+              <option>SUV</option><option>Luxury</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Distance (km)</label>
+            <input type="number" id="r_dist" min="1" placeholder="e.g. 12" oninput="calcFare()"/>
+          </div>
+          <div class="form-group">
+            <label>Payment Method</label>
+            <select id="r_pay">
+              <option>Online</option><option>Cash</option><option>Wallet</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Peak Hour?</label>
+            <select id="r_peak" onchange="calcFare()">
+              <option value="0">No</option><option value="1">Yes (+surcharge)</option>
+            </select>
+          </div>
+        </div>
+        <div class="fare-preview" id="farePreview">
+          <div style="font-size:0.75rem;color:var(--muted);margin-bottom:4px">ESTIMATED FARE</div>
+          <div class="amount" id="fareAmt"></div>
+          <div style="font-size:0.78rem;color:var(--muted);margin-top:4px" id="fareBreak"></div>
+        </div>
+        <button class="btn btn-green" onclick="bookRide()">✅ Confirm Booking</button>
+      </div>
+    </div>
+
+    <!-- Tab: Profile -->
+    <div id="tab-profile" style="display:none">
+      <div class="card" id="profileCard"></div>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script>
+let currentCustomer = null;
+
+// ── Populate login ──
+DB.customers.forEach(c => {
+  document.getElementById('loginSelect').innerHTML +=
+    `<option value="${c.id}">${c.name} (${c.email})</option>`;
+});
+DB.customers.slice(0,4).forEach(c => {
+  document.getElementById('quickPicks').innerHTML +=
+    `<div class="qp" onclick="quickLogin(${c.id})">
+       <div style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--accent));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.8rem">${c.name.charAt(0)}</div>
+       <div><div style="font-weight:700;font-size:0.82rem">${c.name.split(' ')[0]}</div>
+       <div style="font-size:0.72rem;color:var(--muted)">₹${c.wallet.toLocaleString('en-IN')}</div></div>
+     </div>`;
+});
+
+function quickLogin(id){ document.getElementById('loginSelect').value=id; doLogin(); }
+
+function doLogin(){
+  const id = +document.getElementById('loginSelect').value;
+  if(!id){ toast('Please select an account','error'); return; }
+  currentCustomer = DB.customers.find(c=>c.id===id);
+  sessionStorage.setItem('portal_cid', id);
+  renderPortal();
+}
+function logout(){
+  sessionStorage.removeItem('portal_cid');
+  currentCustomer=null;
+  document.getElementById('portal').style.display='none';
+  document.getElementById('loginPage').style.display='flex';
+}
+
+// Auto-resume session
+const saved = sessionStorage.getItem('portal_cid');
+if(saved){
+  currentCustomer = DB.customers.find(c=>c.id===+saved);
+  if(currentCustomer) renderPortal();
+}
+
+function renderPortal(){
+  document.getElementById('loginPage').style.display='none';
+  document.getElementById('portal').style.display='block';
+  const c = currentCustomer;
+  document.getElementById('hdrName').textContent = c.name;
+  document.getElementById('hdrBalance').textContent = '₹'+c.wallet.toLocaleString('en-IN')+' wallet';
+  document.getElementById('hdrAvatar').textContent = c.name.charAt(0);
+
+  const myBkgs = DB.bookings.filter(b=>b.cid===c.id);
+  const spent  = DB.payments.filter(p=>myBkgs.some(b=>b.id===p.bid)&&p.status==='Completed').reduce((s,p)=>s+p.amount,0);
+  const done   = myBkgs.filter(b=>b.status==='Completed').length;
+
+  document.getElementById('portalKpis').innerHTML = [
+    {icon:'📋',lbl:'My Bookings', val:myBkgs.length, color:'#6C63FF'},
+    {icon:'✅',lbl:'Completed',   val:done,           color:'#43E97B'},
+    {icon:'💰',lbl:'Total Spent', val:'₹'+spent.toLocaleString('en-IN',{maximumFractionDigits:0}), color:'#FFB347'},
+  ].map(k=>`
+    <div class="kpi">
+      <div style="font-size:1.5rem;margin-bottom:8px">${k.icon}</div>
+      <div class="kpi-val" style="color:${k.color}">${k.val}</div>
+      <div class="kpi-lbl">${k.lbl}</div>
+    </div>`).join('');
+
+  renderBookings();
+  renderProfile();
+}
+
+function renderBookings(){
+  const myBkgs = DB.bookings.filter(b=>b.cid===currentCustomer.id).slice().reverse();
+  const classes = {Completed:'b-completed',Pending:'b-pending',Confirmed:'b-confirmed',Ongoing:'b-ongoing',Cancelled:'b-cancelled'};
+  document.getElementById('myBookingsList').innerHTML = myBkgs.length ? myBkgs.map(b=>`
+    <div class="booking-row">
+      <div class="booking-id">#${b.id}</div>
+      <div class="booking-info">
+        <div class="route">📍 ${b.pickup} → 🏁 ${b.drop}</div>
+        <div class="meta">${DB.getVehicleLabel(b.vid)} • ${b.dist}km • ${b.date} • Driver: ${DB.getDriverName(b.did)}</div>
+      </div>
+      <div class="fare">${b.fare>0?'₹'+b.fare:'—'}</div>
+      <span class="badge ${classes[b.status]||''}">${b.status}</span>
+    </div>`).join('')
+  : '<div class="empty">No bookings yet. Book your first ride! 🚗</div>';
+}
+
+function showTab(tab, el){
+  ['bookings','newride','profile'].forEach(t=>{
+    document.getElementById('tab-'+t).style.display = t===tab?'block':'none';
+  });
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function calcFare(){
+  const type = document.getElementById('r_type').value;
+  const dist = +document.getElementById('r_dist').value;
+  const peak = +document.getElementById('r_peak').value;
+  const prev = document.getElementById('farePreview');
+  if(!type||!dist){ prev.style.display='none'; return; }
+  const p = DB.getPricing(type);
+  const fare = DB.calculateFare(type, dist, peak===1);
+  prev.style.display='block';
+  document.getElementById('fareAmt').textContent = '₹'+fare.toLocaleString('en-IN');
+  document.getElementById('fareBreak').textContent =
+    `Base ₹${p.base} + ${dist}km×₹${p.rate} ${peak?'+ Peak ₹'+p.peak:''}`;
+}
+
+function bookRide(){
+  const pickup = document.getElementById('r_pickup').value.trim();
+  const drop   = document.getElementById('r_drop').value.trim();
+  const type   = document.getElementById('r_type').value;
+  const dist   = +document.getElementById('r_dist').value;
+  const pay    = document.getElementById('r_pay').value;
+  const peak   = +document.getElementById('r_peak').value;
+  if(!pickup||!drop||!type||!dist){ toast('Please fill all fields','error'); return; }
+
+  // Find an available vehicle of selected type
+  const vehicle = DB.vehicles.find(v=>v.type===type&&v.status==='Available');
+  if(!vehicle){ toast('No '+type+' available right now','error'); return; }
+
+  // Find an available driver
+  const driver = DB.drivers.find(d=>d.status==='Available');
+  if(!driver){ toast('No drivers available right now','error'); return; }
+
+  const fare = DB.calculateFare(type, dist, peak===1);
+  const id   = DB.bookings.length+1;
+  const today= new Date().toISOString().slice(0,10);
+
+  DB.bookings.push({id,cid:currentCustomer.id,did:driver.id,vid:vehicle.id,pickup,drop,dist,date:today,status:'Pending',fare});
+  DB.payments.push({id,bid:id,method:pay,amount:fare,status:'Pending',date:today});
+
+  // Reset form
+  ['r_pickup','r_drop','r_dist'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('r_type').value='';
+  document.getElementById('farePreview').style.display='none';
+
+  renderPortal();
+  showTab('bookings', document.querySelector('.tab'));
+  document.querySelector('.tab').classList.add('active');
+  document.querySelectorAll('.tab')[1].classList.remove('active');
+  toast(`Booking #${id} confirmed — ₹${fare}`,'success');
+}
+
+function renderProfile(){
+  const c = currentCustomer;
+  const bkgs = DB.bookings.filter(b=>b.cid===c.id);
+  const stars = '★'.repeat(Math.floor(c.rating))+'☆'.repeat(5-Math.floor(c.rating));
+  document.getElementById('profileCard').innerHTML = `
+    <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px">
+      <div style="width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--accent));
+        display:flex;align-items:center;justify-content:center;font-size:1.8rem;font-weight:700">${c.name.charAt(0)}</div>
+      <div>
+        <div style="font-size:1.2rem;font-weight:800">${c.name}</div>
+        <div style="color:var(--muted);font-size:0.85rem">${c.email}</div>
+        <div style="color:var(--gold);margin-top:4px">${stars} ${c.rating}</div>
+      </div>
+    </div>
+    <div class="grid-2" style="margin-bottom:16px">
+      ${[['📞 Phone',c.phone],['🪪 License',c.license],['📍 Address',c.address||'Bengaluru'],
+         ['👛 Wallet','₹'+c.wallet.toLocaleString('en-IN')],['📋 Total Bookings',bkgs.length],
+         ['✅ Completed',bkgs.filter(b=>b.status==='Completed').length]].map(([l,v])=>`
+        <div style="background:var(--card2);border:1px solid var(--border);border-radius:var(--sm);padding:12px">
+          <div style="font-size:0.72rem;color:var(--muted);margin-bottom:4px">${l}</div>
+          <div style="font-weight:600">${v}</div>
+        </div>`).join('')}
+    </div>`;
+}
+
+function toast(msg,type='success'){
+  const t=document.createElement('div');
+  t.className='toast';
+  t.style.borderColor=type==='error'?'var(--accent)':'var(--green)';
+  t.textContent=(type==='error'?'❌ ':'✅ ')+msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(),3000);
+}
+</script>
+</body>
+</html>

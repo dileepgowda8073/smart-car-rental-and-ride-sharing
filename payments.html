@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Payments — SmartRide</title>
+  <meta name="description" content="Track all payment transactions — status, methods, and revenue breakdown."/>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+<div class="layout">
+  <div class="main-content">
+    <header class="topbar">
+      <span class="topbar-title">💳 Payments & Transactions</span>
+      <div class="topbar-actions">
+        <span style="font-size:0.82rem;color:var(--text-muted)">All amounts in ₹ INR</span>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <div class="page-header">
+        <h1>Payments</h1>
+        <p>Monitor all transactions, revenue flows and payment statuses.</p>
+      </div>
+
+      <!-- KPIs -->
+      <div class="grid-4 mb-24" id="payKpis"></div>
+
+      <!-- Charts Row -->
+      <div class="grid-2 mb-24">
+        <!-- Method Breakdown -->
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">💳 Revenue by Method</h3>
+          </div>
+          <div id="methodChart"></div>
+        </div>
+        <!-- Status Breakdown -->
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">📊 Payment Status Distribution</h3>
+          </div>
+          <div id="statusChart"></div>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="filter-bar">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" class="form-control" id="pSearch" placeholder="Search booking ID, customer, method…" oninput="renderPayments()"/>
+        </div>
+        <select class="form-control" id="pStatus" onchange="renderPayments()" style="width:auto;min-width:160px">
+          <option value="">All Statuses</option>
+          <option>Completed</option><option>Pending</option><option>Failed</option><option>Refunded</option>
+        </select>
+        <select class="form-control" id="pMethod" onchange="renderPayments()" style="width:auto;min-width:150px">
+          <option value="">All Methods</option>
+          <option>Online</option><option>Cash</option><option>Wallet</option>
+        </select>
+      </div>
+
+      <!-- Payments Table -->
+      <div class="card" style="padding:0">
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Pay ID</th><th>Booking</th><th>Customer</th><th>Method</th>
+                <th>Amount</th><th>Date</th><th>Status</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="payBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+<script src="js/shared.js"></script>
+<script src="js/data.js"></script>
+<script>
+injectSidebar('payments');
+
+const methodIcons  = { Online:'💳', Cash:'💵', Wallet:'👛' };
+const methodColors = { Online:'#6C63FF', Cash:'#43E97B', Wallet:'#FFB347' };
+
+function buildKpis() {
+  const completed = DB.payments.filter(p=>p.status==='Completed');
+  const pending   = DB.payments.filter(p=>p.status==='Pending');
+  const refunded  = DB.payments.filter(p=>p.status==='Refunded');
+  const totalRev  = completed.reduce((s,p)=>s+p.amount,0);
+  const kpis = [
+    { icon:'💰', label:'Total Revenue',       val:'₹'+totalRev.toLocaleString('en-IN',{maximumFractionDigits:0}), grad:'linear-gradient(90deg,#6C63FF,#9D8DFF)', bg:'rgba(108,99,255,0.15)' },
+    { icon:'✅', label:'Completed',            val: completed.length,                                               grad:'linear-gradient(90deg,#43E97B,#38D96C)', bg:'rgba(67,233,123,0.15)' },
+    { icon:'⏳', label:'Pending',              val: pending.length,                                                 grad:'linear-gradient(90deg,#FFB347,#FFC96F)', bg:'rgba(255,179,71,0.15)' },
+    { icon:'↩️', label:'Refunded',             val: refunded.length,                                                grad:'linear-gradient(90deg,#FF6584,#FF8FA3)', bg:'rgba(255,101,132,0.15)' },
+  ];
+  document.getElementById('payKpis').innerHTML = kpis.map(k=>`
+    <div class="stat-card" style="--grad:${k.grad};--icon-bg:${k.bg}">
+      <div class="stat-icon">${k.icon}</div>
+      <div class="stat-value" style="font-size:1.4rem">${k.val}</div>
+      <div class="stat-label">${k.label}</div>
+    </div>`).join('');
+}
+buildKpis();
+
+// Method chart
+function buildCharts() {
+  const byMethod = {};
+  DB.payments.filter(p=>p.status==='Completed').forEach(p=>{
+    if (!byMethod[p.method]) byMethod[p.method]={count:0,total:0};
+    byMethod[p.method].count++;
+    byMethod[p.method].total+=p.amount;
+  });
+  const maxTotal = Math.max(...Object.values(byMethod).map(x=>x.total));
+
+  document.getElementById('methodChart').innerHTML = Object.entries(byMethod).map(([m,d])=>`
+    <div style="display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--border)">
+      <span style="font-size:1.5rem;width:32px">${methodIcons[m]||'💰'}</span>
+      <div style="flex:1">
+        <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+          <span style="font-weight:600;font-size:0.9rem">${m}</span>
+          <span style="font-weight:700;color:${methodColors[m]||'var(--primary)'}">₹${d.total.toLocaleString('en-IN',{maximumFractionDigits:0})}</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" style="width:${(d.total/maxTotal)*100}%;background:${methodColors[m]||'var(--primary)'}"></div>
+        </div>
+        <div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px">${d.count} transactions</div>
+      </div>
+    </div>`).join('');
+
+  const byStatus = {};
+  DB.payments.forEach(p=>{ byStatus[p.status]=(byStatus[p.status]||0)+1; });
+  const statusColors = { Completed:'#00C9A7', Pending:'#FFB347', Failed:'#FF6584', Refunded:'#6C63FF' };
+  const total = DB.payments.length;
+  document.getElementById('statusChart').innerHTML = Object.entries(byStatus).map(([s,c])=>`
+    <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)">
+      <div style="width:12px;height:12px;border-radius:50%;background:${statusColors[s]||'#999'};flex-shrink:0"></div>
+      <div style="flex:1">
+        <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+          <span style="font-size:0.9rem">${s}</span>
+          <span style="font-weight:700">${c} <span style="color:var(--text-muted);font-size:0.78rem">(${Math.round(c/total*100)}%)</span></span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" style="width:${(c/total)*100}%;background:${statusColors[s]||'var(--primary)'}"></div>
+        </div>
+      </div>
+    </div>`).join('');
+}
+buildCharts();
+
+function renderPayments() {
+  const q   = document.getElementById('pSearch').value.toLowerCase();
+  const st  = document.getElementById('pStatus').value;
+  const mth = document.getElementById('pMethod').value;
+
+  const filtered = DB.payments.filter(p => {
+    const booking  = DB.bookings.find(b=>b.id===p.bid);
+    const custName = booking ? DB.getCustomerName(booking.cid).toLowerCase() : '';
+    const txt      = `${p.bid} ${custName} ${p.method}`.toLowerCase();
+    return (!q || txt.includes(q)) && (!st || p.status===st) && (!mth || p.method===mth);
+  });
+
+  document.getElementById('payBody').innerHTML = [...filtered].reverse().map(p=>{
+    const booking  = DB.bookings.find(b=>b.id===p.bid);
+    const custName = booking ? DB.getCustomerName(booking.cid) : '—';
+    const payStatusMap = {
+      'Completed':'badge-completed','Pending':'badge-pending',
+      'Failed':'badge-cancelled','Refunded':'badge-confirmed'
+    };
+    return `<tr>
+      <td><code style="color:var(--primary)">#${p.id}</code></td>
+      <td><code style="color:var(--text-secondary);font-size:0.82rem">#${p.bid}</code></td>
+      <td>${custName}</td>
+      <td>
+        <span style="display:flex;align-items:center;gap:6px">
+          <span>${methodIcons[p.method]||'💰'}</span>
+          <span style="font-weight:600">${p.method}</span>
+        </span>
+      </td>
+      <td><strong style="color:${p.status==='Completed'?'var(--accent2)':p.status==='Refunded'?'var(--primary)':'var(--text-primary)'}">₹${p.amount.toLocaleString('en-IN',{maximumFractionDigits:0})}</strong></td>
+      <td style="font-size:0.8rem;color:var(--text-muted)">${p.date}</td>
+      <td><span class="badge ${payStatusMap[p.status]||''}">${p.status}</span></td>
+      <td>
+        ${p.status==='Pending' ? `
+          <button class="btn btn-success btn-sm" onclick="updatePayStatus(${p.id},'Completed')">Mark Paid</button>` :
+        p.status==='Completed' ? `
+          <button class="btn btn-ghost btn-sm" onclick="updatePayStatus(${p.id},'Refunded')">Refund</button>` :
+        `<span style="color:var(--text-muted);font-size:0.8rem">—</span>`}
+      </td>
+    </tr>`;
+  }).join('');
+}
+renderPayments();
+
+function updatePayStatus(id, status) {
+  const p = DB.payments.find(x=>x.id===id);
+  if (p) p.status = status;
+  buildKpis();
+  buildCharts();
+  renderPayments();
+  showToast(`Payment #${id} marked as ${status}`, 'success');
+}
+</script>
+</body>
+</html>

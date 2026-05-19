@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Bookings — SmartRide</title>
+  <meta name="description" content="Manage all car rental bookings — create, filter, and track ride status."/>
+  <link rel="stylesheet" href="css/style.css"/>
+  <style>
+    .booking-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      transition: var(--transition);
+      cursor: pointer;
+    }
+    .booking-card:hover { border-color: var(--border-active); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .booking-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .booking-id { font-size: 0.8rem; color: var(--primary); font-weight: 700; font-family: monospace; }
+    .booking-route { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 0.9rem; }
+    .route-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .route-dot.pickup { background: var(--accent2); }
+    .route-dot.drop   { background: var(--accent); }
+    .route-line { width: 1px; height: 20px; background: var(--border); margin: 2px 0 2px 3px; }
+    .booking-meta { display: flex; gap: 16px; font-size: 0.78rem; color: var(--text-muted); }
+    .booking-fare { font-size: 1.2rem; font-weight: 800; color: var(--text-primary); }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <div class="main-content">
+    <header class="topbar">
+      <span class="topbar-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">📋 Bookings Management</span>
+      <div class="topbar-actions" style="flex-shrink:0">
+        <button class="btn btn-primary btn-sm" onclick="openModal('newBookingModal')">+ New Booking</button>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <div class="page-header">
+        <h1>All Bookings</h1>
+        <p>Manage and track all ride bookings across the fleet.</p>
+      </div>
+
+      <!-- KPI Strip -->
+      <div class="grid-4 mb-24" id="bookingKpis"></div>
+
+      <!-- Filter Bar -->
+      <div class="filter-bar">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" class="form-control" id="searchInput" placeholder="Search by customer, vehicle, location…" oninput="renderTable()"/>
+        </div>
+        <select class="form-control" id="statusFilter" onchange="renderTable()" style="width:auto;min-width:160px">
+          <option value="">All Statuses</option>
+          <option>Pending</option><option>Confirmed</option><option>Ongoing</option>
+          <option>Completed</option><option>Cancelled</option>
+        </select>
+        <select class="form-control" id="typeFilter" onchange="renderTable()" style="width:auto;min-width:160px">
+          <option value="">All Types</option>
+          <option>Hatchback</option><option>Sedan</option><option>SUV</option><option>Luxury</option>
+        </select>
+      </div>
+
+      <!-- Table -->
+      <div class="card" style="padding:0">
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th><th>Customer</th><th>Driver</th><th>Vehicle</th>
+                <th>Route</th><th>Distance</th><th>Date</th><th>Fare</th><th>Status</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="bookingsBody"></tbody>
+          </table>
+        </div>
+        <div id="emptyState" class="hidden" style="text-align:center;padding:60px 20px;color:var(--text-muted)">
+          <div style="font-size:3rem;margin-bottom:12px">📋</div>
+          <div style="font-size:1rem">No bookings match your filters</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- New Booking Modal -->
+<div class="modal-overlay" id="newBookingModal">
+  <div class="modal" style="max-width:640px">
+    <div class="modal-header">
+      <h3>📋 New Booking</h3>
+      <button class="modal-close" onclick="closeModal('newBookingModal')">✕</button>
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label class="form-label">Customer</label>
+        <select class="form-control" id="nb_customer"></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Driver</label>
+        <select class="form-control" id="nb_driver"></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Vehicle</label>
+        <select class="form-control" id="nb_vehicle" onchange="updateFarePreview()"></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Distance (km)</label>
+        <input type="number" class="form-control" id="nb_dist" min="1" placeholder="e.g. 15" oninput="updateFarePreview()"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Pickup Location</label>
+        <input type="text" class="form-control" id="nb_pickup" placeholder="e.g. BTM Layout"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Drop Location</label>
+        <input type="text" class="form-control" id="nb_drop" placeholder="e.g. MG Road"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Payment Method</label>
+        <select class="form-control" id="nb_payment">
+          <option>Online</option><option>Cash</option><option>Wallet</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Peak Hours?</label>
+        <select class="form-control" id="nb_peak" onchange="updateFarePreview()">
+          <option value="0">No</option><option value="1">Yes</option>
+        </select>
+      </div>
+    </div>
+    <div id="farePreview" style="background:var(--bg-card2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px;margin-bottom:20px;display:none">
+      <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:4px">ESTIMATED FARE</div>
+      <div id="fareValue" style="font-size:2rem;font-weight:800;color:var(--accent2)"></div>
+    </div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="createBooking()">
+      ✅ Confirm Booking
+    </button>
+  </div>
+</div>
+
+<!-- Booking Detail Modal -->
+<div class="modal-overlay" id="detailModal">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-header">
+      <h3 id="detailTitle">Booking Details</h3>
+      <button class="modal-close" onclick="closeModal('detailModal')">✕</button>
+    </div>
+    <div id="detailBody"></div>
+    <div style="display:flex;gap:10px;margin-top:20px" id="detailActions"></div>
+  </div>
+</div>
+
+<!-- Invoice Modal -->
+<div class="modal-overlay" id="invoiceModal">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-header">
+      <h3>🧾 Booking Invoice</h3>
+      <button class="modal-close" onclick="closeModal('invoiceModal')">✕</button>
+    </div>
+    <div id="invoiceBody"></div>
+    <div style="display:flex;gap:10px;margin-top:20px">
+      <button class="btn btn-primary" style="flex:1;justify-content:center" onclick="printInvoice()">🖨️ Print Receipt</button>
+      <button class="btn btn-ghost" onclick="closeModal('invoiceModal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script src="js/shared.js"></script>
+<script src="js/data.js"></script>
+<script>
+injectSidebar('bookings');
+
+// ---- KPIs ----
+const kpis = [
+  { icon:'📋', label:'Total',     val: DB.bookings.length,                                      grad:'linear-gradient(90deg,#6C63FF,#9D8DFF)', bg:'rgba(108,99,255,0.15)' },
+  { icon:'✅', label:'Completed', val: DB.bookings.filter(b=>b.status==='Completed').length,     grad:'linear-gradient(90deg,#00C9A7,#38D9C9)', bg:'rgba(0,201,167,0.15)' },
+  { icon:'🔄', label:'Ongoing',   val: DB.bookings.filter(b=>b.status==='Ongoing').length,       grad:'linear-gradient(90deg,#43E97B,#38D96C)', bg:'rgba(67,233,123,0.15)' },
+  { icon:'❌', label:'Cancelled', val: DB.bookings.filter(b=>b.status==='Cancelled').length,     grad:'linear-gradient(90deg,#FF6584,#FF8FA3)', bg:'rgba(255,101,132,0.15)' },
+];
+document.getElementById('bookingKpis').innerHTML = kpis.map(k=>`
+  <div class="stat-card" style="--grad:${k.grad};--icon-bg:${k.bg}">
+    <div class="stat-icon">${k.icon}</div>
+    <div class="stat-value">${k.val}</div>
+    <div class="stat-label">${k.label}</div>
+  </div>`).join('');
+
+// ---- Table ----
+function renderTable() {
+  const q   = document.getElementById('searchInput').value.toLowerCase();
+  const st  = document.getElementById('statusFilter').value;
+  const ty  = document.getElementById('typeFilter').value;
+
+  let rows = DB.bookings.filter(b => {
+    const cName = DB.getCustomerName(b.cid).toLowerCase();
+    const vLabel = DB.getVehicleLabel(b.vid).toLowerCase();
+    const pickup = b.pickup.toLowerCase();
+    const drop   = b.drop.toLowerCase();
+    const matchQ  = !q || cName.includes(q) || vLabel.includes(q) || pickup.includes(q) || drop.includes(q);
+    const matchSt = !st || b.status === st;
+    const matchTy = !ty || DB.getVehicleType(b.vid) === ty;
+    return matchQ && matchSt && matchTy;
+  });
+
+  const empty = document.getElementById('emptyState');
+  empty.classList.toggle('hidden', rows.length > 0);
+
+  document.getElementById('bookingsBody').innerHTML = rows.reverse().map(b=>`
+    <tr>
+      <td><code style="color:var(--primary);font-size:0.82rem">#${b.id}</code></td>
+      <td><strong>${DB.getCustomerName(b.cid)}</strong></td>
+      <td style="color:var(--text-secondary)">${DB.getDriverName(b.did)}</td>
+      <td style="font-size:0.82rem">${DB.getVehicleLabel(b.vid)}</td>
+      <td style="font-size:0.8rem;color:var(--text-secondary)">
+        <div>📍 ${b.pickup}</div>
+        <div>🏁 ${b.drop}</div>
+      </td>
+      <td>${b.dist} km</td>
+      <td style="font-size:0.8rem;color:var(--text-muted)">${b.date}</td>
+      <td><strong style="color:var(--accent2)">₹${b.fare}</strong></td>
+      <td>${statusBadge(b.status)}</td>
+      <td>
+        <button class="btn btn-ghost btn-sm" onclick='showDetail(${b.id})'>View</button>
+      </td>
+    </tr>`).join('');
+}
+renderTable();
+
+// ---- Detail Modal ----
+function showDetail(id) {
+  const b = DB.bookings.find(x=>x.id===id);
+  if (!b) return;
+  document.getElementById('detailTitle').textContent = `Booking #${b.id}`;
+  document.getElementById('detailBody').innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+      ${infoRow('Customer', DB.getCustomerName(b.cid))}
+      ${infoRow('Driver', DB.getDriverName(b.did))}
+      ${infoRow('Vehicle', DB.getVehicleLabel(b.vid))}
+      ${infoRow('Type', DB.getVehicleType(b.vid))}
+      ${infoRow('Pickup', b.pickup)}
+      ${infoRow('Drop', b.drop)}
+      ${infoRow('Distance', b.dist+' km')}
+      ${infoRow('Date', b.date)}
+      ${infoRow('Fare', '₹'+b.fare)}
+      ${infoRow('Status', statusBadge(b.status))}
+    </div>`;
+
+  const actions = document.getElementById('detailActions');
+  if (b.status === 'Pending') {
+    actions.innerHTML = `
+      <button class="btn btn-primary" onclick="changeStatus(${b.id},'Confirmed')">✅ Confirm</button>
+      <button class="btn btn-accent" onclick="changeStatus(${b.id},'Cancelled')">❌ Cancel</button>`;
+  } else if (b.status === 'Confirmed') {
+    actions.innerHTML = `
+      <button class="btn btn-success" onclick="changeStatus(${b.id},'Ongoing')">▶ Start Ride</button>
+      <button class="btn btn-accent" onclick="changeStatus(${b.id},'Cancelled')">❌ Cancel</button>`;
+  } else if (b.status === 'Ongoing') {
+    actions.innerHTML = `
+      <button class="btn btn-success" onclick="changeStatus(${b.id},'Completed')">🏁 Complete</button>`;
+  } else if (b.status === 'Completed') {
+    actions.innerHTML = `
+      <button class="btn btn-primary" onclick="closeModal('detailModal');showInvoice(${b.id})">🧾 View Invoice</button>
+      <button class="btn btn-ghost" onclick="closeModal('detailModal')">Close</button>`;
+  } else {
+    actions.innerHTML = `<button class="btn btn-ghost" onclick="closeModal('detailModal')">Close</button>`;
+  }
+  openModal('detailModal');
+}
+
+// ---- Invoice ----
+function showInvoice(id) {
+  const b   = DB.bookings.find(x=>x.id===id);
+  const pay = DB.payments.find(p=>p.bid===id);
+  if (!b) return;
+  const vt  = DB.getVehicleType(b.vid);
+  const p   = DB.getPricing(vt);
+  const invoiceNo = `SR-${String(b.id).padStart(5,'0')}`;
+
+  document.getElementById('invoiceBody').innerHTML = `
+    <div id="printableInvoice" style="font-family:'Outfit',sans-serif">
+      <!-- Header -->
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border)">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div style="width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#6C63FF,#FF6584);display:flex;align-items:center;justify-content:center;font-size:1.3rem">🚗</div>
+          <div><div style="font-size:1.1rem;font-weight:800">SmartRide</div><div style="font-size:0.75rem;color:var(--text-muted)">Car Rental System</div></div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:0.75rem;color:var(--text-muted)">INVOICE</div>
+          <div style="font-size:1rem;font-weight:700;color:var(--primary)">${invoiceNo}</div>
+          <div style="font-size:0.75rem;color:var(--text-muted)">${b.date}</div>
+        </div>
+      </div>
+
+      <!-- Parties -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
+        <div style="background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;padding:14px">
+          <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.06em">Bill To</div>
+          <div style="font-weight:700">${DB.getCustomerName(b.cid)}</div>
+          <div style="font-size:0.82rem;color:var(--text-secondary);margin-top:4px">${DB.customers.find(c=>c.id===b.cid)?.email||''}</div>
+        </div>
+        <div style="background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;padding:14px">
+          <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.06em">Driver</div>
+          <div style="font-weight:700">${DB.getDriverName(b.did)}</div>
+          <div style="font-size:0.82rem;color:var(--text-secondary);margin-top:4px">${DB.getVehicleLabel(b.vid)}</div>
+        </div>
+      </div>
+
+      <!-- Route -->
+      <div style="background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px">ROUTE</div>
+            <div style="font-weight:600;font-size:0.9rem">📍 ${b.pickup} &nbsp;→&nbsp; 🏁 ${b.drop}</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:0.7rem;color:var(--text-muted)">DISTANCE</div>
+            <div style="font-weight:700">${b.dist} km</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fare Breakdown -->
+      <div style="margin-bottom:16px">
+        <div style="font-size:0.82rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px">Fare Breakdown</div>
+        ${[
+          ['Base Fare', `₹${p?.base||0}`],
+          [`Distance (${b.dist}km × ₹${p?.rate||0}/km)`, `₹${((b.dist)*(p?.rate||0)).toFixed(2)}`],
+          ['Peak Hour Surcharge', `₹0.00`],
+        ].map(([l,v])=>`
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.88rem">
+          <span style="color:var(--text-secondary)">${l}</span><span>${v}</span>
+        </div>`).join('')}
+        <div style="display:flex;justify-content:space-between;padding:14px 0;margin-top:4px">
+          <span style="font-weight:700;font-size:1rem">Total Fare</span>
+          <span style="font-size:1.4rem;font-weight:800;color:var(--accent2)">₹${b.fare}</span>
+        </div>
+      </div>
+
+      <!-- Payment -->
+      <div style="background:rgba(67,233,123,0.08);border:1px solid rgba(67,233,123,0.2);border-radius:8px;padding:14px;display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:4px">PAYMENT METHOD</div>
+          <div style="font-weight:700">${pay?.method||'—'}</div>
+        </div>
+        <span class="badge badge-completed">✓ Paid</span>
+      </div>
+    </div>`;
+
+  openModal('invoiceModal');
+}
+
+function printInvoice() {
+  const content = document.getElementById('printableInvoice').innerHTML;
+  const win = window.open('', '_blank', 'width=640,height=760');
+  const css = `
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:'Outfit',sans-serif; background:#fff; color:#111; padding:40px; }
+    :root { --border:#e0e0e0; --bg-card2:#f5f5f5; --text-muted:#888; --text-secondary:#555;
+            --primary:#6C63FF; --accent2:#00a67c; }
+    .badge-completed { background:#d4f7ed; color:#00a67c; padding:4px 12px; border-radius:20px;
+                       font-size:0.78rem; font-weight:700; display:inline-block; }
+  `;
+  const html = '<html><head><title>SmartRide Invoice<\/title>'
+    + '<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">'
+    + '<style>' + css + '<\/style>'
+    + '<\/head><body>' + content + '<\/body><\/html>';
+  win.document.write(html);
+  win.document.close();
+  setTimeout(() => win.print(), 500);
+}
+function infoRow(label, val) {
+  return `<div style="background:var(--bg-card2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px">
+    <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.06em">${label}</div>
+    <div style="font-weight:600">${val}</div>
+  </div>`;
+}
+function changeStatus(id, status) {
+  const b = DB.bookings.find(x=>x.id===id);
+  if (b) { b.status = status; }
+  closeModal('detailModal');
+  renderTable();
+  showToast(`Booking #${id} → ${status}`, 'success');
+}
+
+// ---- New Booking Form ----
+const nbCust = document.getElementById('nb_customer');
+DB.customers.forEach(c => { nbCust.innerHTML += `<option value="${c.id}">${c.name}</option>`; });
+
+const nbDrv = document.getElementById('nb_driver');
+DB.drivers.filter(d=>d.status==='Available').forEach(d => { nbDrv.innerHTML += `<option value="${d.id}">${d.name} (${d.exp}yr exp)</option>`; });
+
+const nbVeh = document.getElementById('nb_vehicle');
+DB.vehicles.filter(v=>v.status==='Available').forEach(v => { nbVeh.innerHTML += `<option value="${v.id}">${v.brand} ${v.model} (${v.type})</option>`; });
+
+function updateFarePreview() {
+  const vid  = +document.getElementById('nb_vehicle').value;
+  const dist = +document.getElementById('nb_dist').value;
+  const peak = +document.getElementById('nb_peak').value;
+  if (!vid || !dist) { document.getElementById('farePreview').style.display='none'; return; }
+  const vt   = DB.getVehicleType(vid);
+  const fare = DB.calculateFare(vt, dist, peak===1);
+  document.getElementById('farePreview').style.display = 'block';
+  document.getElementById('fareValue').textContent = '₹' + fare.toLocaleString('en-IN');
+}
+
+function createBooking() {
+  const cid    = +document.getElementById('nb_customer').value;
+  const did    = +document.getElementById('nb_driver').value;
+  const vid    = +document.getElementById('nb_vehicle').value;
+  const dist   = +document.getElementById('nb_dist').value;
+  const pickup = document.getElementById('nb_pickup').value.trim();
+  const drop   = document.getElementById('nb_drop').value.trim();
+  const method = document.getElementById('nb_payment').value;
+  const peak   = +document.getElementById('nb_peak').value;
+
+  if (!dist || !pickup || !drop) { showToast('Please fill all fields', 'error'); return; }
+
+  const vt   = DB.getVehicleType(vid);
+  const fare = DB.calculateFare(vt, dist, peak===1);
+  const id   = DB.bookings.length + 1;
+  const today = new Date().toISOString().slice(0,10);
+
+  DB.bookings.push({ id, cid, did, vid, pickup, drop, dist, date:today, status:'Pending', fare });
+  DB.payments.push({ id, bid:id, method, amount:fare, status:'Pending', date:today });
+
+  closeModal('newBookingModal');
+  renderTable();
+  showToast(`Booking #${id} created — ₹${fare}`, 'success');
+}
+</script>
+</body>
+</html>

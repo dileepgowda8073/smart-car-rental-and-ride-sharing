@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Branches — SmartRide</title>
+  <meta name="description" content="Manage SmartRide branch locations, contact details, and fleet assignments."/>
+  <link rel="stylesheet" href="css/style.css"/>
+  <style>
+    .branch-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 28px;
+      transition: var(--transition);
+      position: relative;
+      overflow: hidden;
+    }
+    .branch-card::before {
+      content:'';
+      position:absolute;top:0;left:0;right:0;height:3px;
+      background:var(--bgrad,linear-gradient(90deg,var(--primary),var(--accent)));
+    }
+    .branch-card:hover { border-color:var(--border-active);transform:translateY(-3px);box-shadow:var(--shadow-md); }
+    .branch-icon {
+      width:52px;height:52px;border-radius:14px;
+      background:linear-gradient(135deg,var(--primary),var(--accent));
+      display:flex;align-items:center;justify-content:center;
+      font-size:1.6rem;margin-bottom:16px;
+    }
+    .branch-name { font-size:1.1rem;font-weight:700;margin-bottom:6px; }
+    .branch-loc  { font-size:0.82rem;color:var(--text-secondary);margin-bottom:16px;display:flex;gap:6px;align-items:flex-start; }
+    .branch-stats{ display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:16px; }
+    .bs { background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center; }
+    .bs-val { font-size:1.1rem;font-weight:700; }
+    .bs-lbl { font-size:0.7rem;color:var(--text-muted);margin-top:2px; }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <div class="main-content">
+    <header class="topbar">
+      <span class="topbar-title">🏢 Branch Management</span>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm" onclick="openModal('addBranchModal')">+ Add Branch</button>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <div class="page-header">
+        <h1>Branches</h1>
+        <p>Overview of all SmartRide operating locations and their performance.</p>
+      </div>
+
+      <!-- KPIs -->
+      <div class="grid-4 mb-24" id="brKpis"></div>
+
+      <!-- Branch Cards -->
+      <div class="grid-2" id="branchGrid"></div>
+
+      <!-- Branch Table -->
+      <div class="card mt-24" style="padding:0">
+        <div class="card-header" style="padding:20px 24px 0">
+          <h3 class="card-title">📊 Branch Comparison Table</h3>
+        </div>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Branch</th><th>Location</th><th>Contact</th>
+                <th>Vehicles</th><th>Drivers</th><th>Bookings</th><th>Revenue</th>
+              </tr>
+            </thead>
+            <tbody id="branchTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Branch Modal -->
+<div class="modal-overlay" id="addBranchModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>🏢 Add New Branch</h3>
+      <button class="modal-close" onclick="closeModal('addBranchModal')">✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Branch Name</label>
+      <input type="text" class="form-control" id="ab_name" placeholder="e.g. South City Hub"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Location / Address</label>
+      <input type="text" class="form-control" id="ab_loc" placeholder="e.g. 15 Residency Road, Bengaluru"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Contact Number</label>
+      <input type="tel" class="form-control" id="ab_contact" placeholder="080-99990000"/>
+    </div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="addBranch()">✅ Create Branch</button>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+<script src="js/shared.js"></script>
+<script src="js/data.js"></script>
+<script>
+injectSidebar('branches');
+
+const brGrads = [
+  'linear-gradient(90deg,#6C63FF,#9D8DFF)',
+  'linear-gradient(90deg,#43E97B,#38D96C)',
+  'linear-gradient(90deg,#FFB347,#FFC96F)',
+  'linear-gradient(90deg,#FF6584,#FF8FA3)',
+  'linear-gradient(90deg,#00C9A7,#38D9C9)',
+];
+const brIcons = ['🏙️','✈️','🌆','🏘️','🏗️'];
+
+function getBranchStats(bid) {
+  const vehicles = DB.vehicles.filter(v=>v.branch_id===bid);
+  const drivers  = DB.drivers.filter(d=>d.branch_id===bid);
+  const bookings = DB.bookings.filter(b=>{
+    const v = DB.vehicles.find(x=>x.id===b.vid);
+    return v && v.branch_id===bid;
+  });
+  const revenue = DB.payments
+    .filter(p=>bookings.some(b=>b.id===p.bid) && p.status==='Completed')
+    .reduce((s,p)=>s+p.amount,0);
+  return { vehicles: vehicles.length, drivers: drivers.length, bookings: bookings.length, revenue };
+}
+
+function buildKpis() {
+  const totalVeh = DB.vehicles.length;
+  const totalDrv = DB.drivers.length;
+  const totalRev = DB.payments.filter(p=>p.status==='Completed').reduce((s,p)=>s+p.amount,0);
+  const kpis = [
+    { icon:'🏢', label:'Total Branches', val: DB.branches.length, grad:'linear-gradient(90deg,#6C63FF,#9D8DFF)', bg:'rgba(108,99,255,0.15)' },
+    { icon:'🚗', label:'Fleet Size',     val: totalVeh,           grad:'linear-gradient(90deg,#43E97B,#38D96C)', bg:'rgba(67,233,123,0.15)' },
+    { icon:'👨‍✈️', label:'All Drivers',   val: totalDrv,           grad:'linear-gradient(90deg,#FFB347,#FFC96F)', bg:'rgba(255,179,71,0.15)' },
+    { icon:'💰', label:'Total Revenue',  val:'₹'+totalRev.toLocaleString('en-IN',{maximumFractionDigits:0}), grad:'linear-gradient(90deg,#FF6584,#FF8FA3)', bg:'rgba(255,101,132,0.15)' },
+  ];
+  document.getElementById('brKpis').innerHTML = kpis.map(k=>`
+    <div class="stat-card" style="--grad:${k.grad};--icon-bg:${k.bg}">
+      <div class="stat-icon">${k.icon}</div>
+      <div class="stat-value" style="font-size:1.4rem">${k.val}</div>
+      <div class="stat-label">${k.label}</div>
+    </div>`).join('');
+}
+buildKpis();
+
+function renderBranches() {
+  document.getElementById('branchGrid').innerHTML = DB.branches.map((b,i)=>{
+    const stats = getBranchStats(b.id);
+    return `
+      <div class="branch-card" style="--bgrad:${brGrads[i%brGrads.length]}">
+        <div class="branch-icon">${brIcons[i%brIcons.length]}</div>
+        <div class="branch-name">${b.name}</div>
+        <div class="branch-loc">📍 ${b.location}</div>
+        <div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:16px">📞 ${b.contact}</div>
+        <div class="branch-stats">
+          <div class="bs">
+            <div class="bs-val">${stats.vehicles}</div>
+            <div class="bs-lbl">Vehicles</div>
+          </div>
+          <div class="bs">
+            <div class="bs-val">${stats.drivers}</div>
+            <div class="bs-lbl">Drivers</div>
+          </div>
+          <div class="bs">
+            <div class="bs-val">${stats.bookings}</div>
+            <div class="bs-lbl">Bookings</div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-size:0.75rem;color:var(--text-muted)">Revenue Generated</div>
+            <div style="font-size:1.2rem;font-weight:800;color:var(--accent2)">₹${stats.revenue.toLocaleString('en-IN',{maximumFractionDigits:0})}</div>
+          </div>
+          <span style="background:rgba(67,233,123,0.15);color:var(--accent2);padding:4px 12px;border-radius:20px;font-size:0.75rem;font-weight:700">Active</span>
+        </div>
+      </div>`;
+  }).join('');
+
+  // Table
+  document.getElementById('branchTableBody').innerHTML = DB.branches.map(b=>{
+    const stats = getBranchStats(b.id);
+    return `<tr>
+      <td><strong>${b.name}</strong></td>
+      <td style="font-size:0.82rem;color:var(--text-secondary)">${b.location}</td>
+      <td style="font-size:0.82rem">${b.contact}</td>
+      <td style="text-align:center"><strong>${stats.vehicles}</strong></td>
+      <td style="text-align:center"><strong>${stats.drivers}</strong></td>
+      <td style="text-align:center"><strong>${stats.bookings}</strong></td>
+      <td><strong style="color:var(--accent2)">₹${stats.revenue.toLocaleString('en-IN',{maximumFractionDigits:0})}</strong></td>
+    </tr>`;
+  }).join('');
+}
+renderBranches();
+
+function addBranch() {
+  const name    = document.getElementById('ab_name').value.trim();
+  const loc     = document.getElementById('ab_loc').value.trim();
+  const contact = document.getElementById('ab_contact').value.trim();
+  if (!name || !loc || !contact) { showToast('Please fill all fields', 'error'); return; }
+  const id = DB.branches.length + 1;
+  DB.branches.push({ id, name, location:loc, contact });
+  closeModal('addBranchModal');
+  buildKpis();
+  renderBranches();
+  showToast(`${name} branch added`, 'success');
+}
+</script>
+</body>
+</html>

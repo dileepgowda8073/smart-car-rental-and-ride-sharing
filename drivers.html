@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Drivers — SmartRide</title>
+  <meta name="description" content="Manage drivers — view availability, ratings, ride history, and add new drivers."/>
+  <link rel="stylesheet" href="css/style.css"/>
+  <style>
+    .driver-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      transition: var(--transition);
+      position: relative;
+      overflow: hidden;
+    }
+    .driver-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: var(--dgrad, linear-gradient(90deg, var(--primary), var(--accent)));
+    }
+    .driver-card:hover { border-color: var(--border-active); transform: translateY(-3px); box-shadow: var(--shadow-md); }
+    .driver-avatar {
+      width: 56px; height: 56px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.5rem; font-weight: 700;
+      margin-bottom: 14px;
+    }
+    .driver-name  { font-size: 1rem; font-weight: 700; margin-bottom: 2px; }
+    .driver-lic   { font-size: 0.75rem; color: var(--text-muted); font-family: monospace; margin-bottom: 12px; }
+    .driver-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 14px 0; }
+    .d-stat {
+      background: var(--bg-card2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 8px; text-align: center;
+    }
+    .d-stat-val { font-size: 1rem; font-weight: 700; }
+    .d-stat-lbl { font-size: 0.68rem; color: var(--text-muted); margin-top: 2px; }
+    .driver-footer { display: flex; gap: 8px; margin-top: 14px; align-items: center; justify-content: space-between; }
+    .driver-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <div class="main-content">
+    <header class="topbar">
+      <span class="topbar-title">👨‍✈️ Driver Management</span>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm" onclick="openModal('addDriverModal')">+ Add Driver</button>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <div class="page-header">
+        <h1>Drivers</h1>
+        <p>Manage driver profiles, availability, and performance ratings.</p>
+      </div>
+
+      <!-- KPIs -->
+      <div class="grid-4 mb-24" id="driverKpis"></div>
+
+      <!-- Filter Bar -->
+      <div class="filter-bar">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" class="form-control" id="dSearch" placeholder="Search name, license, branch…" oninput="renderDrivers()"/>
+        </div>
+        <select class="form-control" id="dStatus" onchange="renderDrivers()" style="width:auto;min-width:160px">
+          <option value="">All Statuses</option>
+          <option>Available</option><option>On Ride</option><option>Off Duty</option>
+        </select>
+        <select class="form-control" id="dBranch" onchange="renderDrivers()" style="width:auto;min-width:180px">
+          <option value="">All Branches</option>
+        </select>
+      </div>
+
+      <!-- Driver Grid -->
+      <div class="driver-grid" id="driverGrid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Driver Modal -->
+<div class="modal-overlay" id="addDriverModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>👨‍✈️ Add New Driver</h3>
+      <button class="modal-close" onclick="closeModal('addDriverModal')">✕</button>
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label class="form-label">Full Name</label>
+        <input type="text" class="form-control" id="ad_name" placeholder="e.g. Rajesh Kumar"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">License Number</label>
+        <input type="text" class="form-control" id="ad_lic" placeholder="KA-DL-009"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Phone Number</label>
+        <input type="tel" class="form-control" id="ad_phone" placeholder="9900000000"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Experience (Years)</label>
+        <input type="number" class="form-control" id="ad_exp" min="0" value="1"/>
+      </div>
+      <div class="form-group" style="grid-column:1/-1">
+        <label class="form-label">Branch</label>
+        <select class="form-control" id="ad_branch"></select>
+      </div>
+    </div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="addDriver()">✅ Add Driver</button>
+  </div>
+</div>
+
+<!-- Driver Detail Modal -->
+<div class="modal-overlay" id="driverDetailModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="dd_title">Driver Profile</h3>
+      <button class="modal-close" onclick="closeModal('driverDetailModal')">✕</button>
+    </div>
+    <div id="dd_body"></div>
+    <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap" id="dd_actions"></div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+<script src="js/shared.js"></script>
+<script src="js/data.js"></script>
+<script>
+injectSidebar('drivers');
+
+// Populate filters
+const dBranchEl = document.getElementById('dBranch');
+const adBranchEl = document.getElementById('ad_branch');
+DB.branches.forEach(b => {
+  dBranchEl.innerHTML  += `<option value="${b.id}">${b.name}</option>`;
+  adBranchEl.innerHTML += `<option value="${b.id}">${b.name}</option>`;
+});
+
+// KPIs
+function buildKpis() {
+  const avail   = DB.drivers.filter(d=>d.status==='Available').length;
+  const onRide  = DB.drivers.filter(d=>d.status==='On Ride').length;
+  const offDuty = DB.drivers.filter(d=>d.status==='Off Duty').length;
+  const avgRat  = (DB.drivers.reduce((s,d)=>s+d.rating,0)/DB.drivers.length).toFixed(2);
+  const kpis = [
+    { icon:'👨‍✈️', label:'Total Drivers',    val: DB.drivers.length,  grad:'linear-gradient(90deg,#6C63FF,#9D8DFF)', bg:'rgba(108,99,255,0.15)' },
+    { icon:'✅',   label:'Available',        val: avail,              grad:'linear-gradient(90deg,#43E97B,#38D96C)', bg:'rgba(67,233,123,0.15)' },
+    { icon:'🔄',   label:'On Ride',          val: onRide,             grad:'linear-gradient(90deg,#FFB347,#FFC96F)', bg:'rgba(255,179,71,0.15)' },
+    { icon:'⭐',   label:'Avg Rating',       val: avgRat,             grad:'linear-gradient(90deg,#FF6584,#FF8FA3)', bg:'rgba(255,101,132,0.15)' },
+  ];
+  document.getElementById('driverKpis').innerHTML = kpis.map(k=>`
+    <div class="stat-card" style="--grad:${k.grad};--icon-bg:${k.bg}">
+      <div class="stat-icon">${k.icon}</div>
+      <div class="stat-value">${k.val}</div>
+      <div class="stat-label">${k.label}</div>
+    </div>`).join('');
+}
+buildKpis();
+
+const statusGrad = {
+  Available: 'linear-gradient(90deg,#43E97B,#38D96C)',
+  'On Ride': 'linear-gradient(90deg,#6C63FF,#9D8DFF)',
+  'Off Duty': 'linear-gradient(90deg,#5C5C80,#3A3A5C)'
+};
+
+function renderDrivers() {
+  const q  = document.getElementById('dSearch').value.toLowerCase();
+  const st = document.getElementById('dStatus').value;
+  const br = +document.getElementById('dBranch').value;
+
+  const filtered = DB.drivers.filter(d => {
+    const txt = `${d.name} ${d.license} ${DB.getBranchName(d.branch_id)}`.toLowerCase();
+    return (!q || txt.includes(q)) && (!st || d.status===st) && (!br || d.branch_id===br);
+  });
+
+  const rideCount = id => DB.bookings.filter(b=>b.did===id && b.status==='Completed').length;
+
+  document.getElementById('driverGrid').innerHTML = filtered.map(d=>`
+    <div class="driver-card" style="--dgrad:${statusGrad[d.status]||'linear-gradient(90deg,#6C63FF,#9D8DFF)'}"
+         onclick="showDriverDetail(${d.id})">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+        <div class="driver-avatar">${d.name.charAt(0)}</div>
+        ${statusBadge(d.status)}
+      </div>
+      <div class="driver-name">${d.name}</div>
+      <div class="driver-lic">${d.license}</div>
+      <div class="driver-stats">
+        <div class="d-stat">
+          <div class="d-stat-val">⭐ ${d.rating}</div>
+          <div class="d-stat-lbl">Rating</div>
+        </div>
+        <div class="d-stat">
+          <div class="d-stat-val">${d.exp}</div>
+          <div class="d-stat-lbl">Yrs Exp</div>
+        </div>
+        <div class="d-stat">
+          <div class="d-stat-val">${rideCount(d.id)}</div>
+          <div class="d-stat-lbl">Rides</div>
+        </div>
+      </div>
+      <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:14px">
+        🏢 ${DB.getBranchName(d.branch_id)} &nbsp;|&nbsp; 📞 ${d.phone}
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        ${renderStars(d.rating)}
+        <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();showDriverDetail(${d.id})">Manage</button>
+      </div>
+    </div>`).join('') || '<div style="color:var(--text-muted);padding:40px;text-align:center;grid-column:1/-1">No drivers match your filters</div>';
+}
+renderDrivers();
+
+function showDriverDetail(id) {
+  const d = DB.drivers.find(x=>x.id===id);
+  if (!d) return;
+  const rides = DB.bookings.filter(b=>b.did===id);
+  const completedRides = rides.filter(b=>b.status==='Completed').length;
+
+  document.getElementById('dd_title').textContent = `👨‍✈️ ${d.name}`;
+  document.getElementById('dd_body').innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px">
+      ${[['License',d.license],['Phone',d.phone],['Branch',DB.getBranchName(d.branch_id)],
+         ['Experience',d.exp+' years'],['Rating','⭐ '+d.rating],['Total Rides',rides.length],
+         ['Completed',completedRides],['Status',statusBadge(d.status)]].map(([l,v])=>`
+        <div style="background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;padding:12px">
+          <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px;text-transform:uppercase">${l}</div>
+          <div style="font-weight:600">${v}</div>
+        </div>`).join('')}
+    </div>
+    <h4 style="margin-bottom:12px">Recent Rides</h4>
+    ${rides.slice(-3).reverse().map(b=>`
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;margin-bottom:8px;font-size:0.85rem">
+        <span><code style="color:var(--primary)">#${b.id}</code> ${b.pickup} → ${b.drop}</span>
+        <div style="display:flex;align-items:center;gap:8px"><strong style="color:var(--accent2)">₹${b.fare}</strong>${statusBadge(b.status)}</div>
+      </div>`).join('') || '<div style="color:var(--text-muted);font-size:0.85rem">No rides yet</div>'}`;
+
+  const statusOpts = ['Available','On Ride','Off Duty'].filter(s=>s!==d.status);
+  document.getElementById('dd_actions').innerHTML = statusOpts.map(s=>`
+    <button class="btn btn-ghost btn-sm" onclick="changeDriverStatus(${id},'${s}')">→ ${s}</button>`).join('') +
+    `<button class="btn btn-ghost btn-sm" onclick="closeModal('driverDetailModal')">Close</button>`;
+  openModal('driverDetailModal');
+}
+
+function changeDriverStatus(id, status) {
+  const d = DB.drivers.find(x=>x.id===id);
+  if (d) d.status = status;
+  closeModal('driverDetailModal');
+  buildKpis();
+  renderDrivers();
+  showToast(`${DB.drivers.find(x=>x.id===id)?.name||'Driver'} → ${status}`, 'success');
+}
+
+function addDriver() {
+  const name  = document.getElementById('ad_name').value.trim();
+  const lic   = document.getElementById('ad_lic').value.trim();
+  const phone = document.getElementById('ad_phone').value.trim();
+  const exp   = +document.getElementById('ad_exp').value;
+  const bid   = +document.getElementById('ad_branch').value;
+  if (!name || !lic || !phone) { showToast('Please fill all required fields', 'error'); return; }
+  const id = DB.drivers.length + 1;
+  DB.drivers.push({ id, name, license:lic, exp, phone, status:'Available', rating:5.00, branch_id:bid, rides:0 });
+  closeModal('addDriverModal');
+  buildKpis();
+  renderDrivers();
+  showToast(`${name} added as driver`, 'success');
+}
+</script>
+</body>
+</html>
