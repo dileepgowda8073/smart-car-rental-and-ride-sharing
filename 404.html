@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>404 — SmartRide</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: #0F0F1A;
+      color: #E2E8F0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .bg-glow {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background:
+        radial-gradient(ellipse 60% 50% at 20% 20%, rgba(108,99,255,0.12) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 40% at 80% 80%, rgba(255,101,132,0.10) 0%, transparent 60%);
+    }
+    .container {
+      position: relative; z-index: 1;
+      text-align: center; padding: 40px 24px;
+      max-width: 520px; width: 100%;
+    }
+    .emoji {
+      font-size: 5rem; margin-bottom: 20px;
+      animation: bounce 2s ease-in-out infinite;
+    }
+    @keyframes bounce {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-16px); }
+    }
+    .code {
+      font-size: 7rem; font-weight: 800; line-height: 1;
+      background: linear-gradient(135deg, #6C63FF, #FF6584);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 12px;
+    }
+    h1 { font-size: 1.5rem; font-weight: 700; margin-bottom: 12px; }
+    p  { font-size: 0.95rem; color: #94A3B8; margin-bottom: 36px; line-height: 1.6; }
+    .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 24px; border-radius: 10px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.9rem; font-weight: 600;
+      cursor: pointer; text-decoration: none;
+      transition: all 0.25s;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #6C63FF, #5A52E0);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(108,99,255,0.35);
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(108,99,255,0.5); }
+    .btn-ghost {
+      background: rgba(255,255,255,0.05);
+      color: #94A3B8;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .btn-ghost:hover { background: rgba(255,255,255,0.1); color: #E2E8F0; }
+    .nav-links {
+      margin-top: 48px;
+      display: flex; gap: 24px; justify-content: center; flex-wrap: wrap;
+    }
+    .nav-links a {
+      color: #6C63FF; text-decoration: none; font-size: 0.85rem; font-weight: 600;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: #FF6584; }
+  </style>
+</head>
+<body>
+  <div class="bg-glow"></div>
+  <div class="container">
+    <div class="emoji">🚗</div>
+    <div class="code">404</div>
+    <h1>Page Not Found</h1>
+    <p>Looks like this route doesn't exist in our fleet network.<br/>
+       The page you're looking for has been moved or never existed.</p>
+    <div class="actions">
+      <a href="dashboard.html" class="btn btn-primary">📊 Go to Dashboard</a>
+      <a href="index.html"     class="btn btn-ghost">🔑 Back to Login</a>
+    </div>
+    <div class="nav-links">
+      <a href="bookings.html">Bookings</a>
+      <a href="vehicles.html">Vehicles</a>
+      <a href="drivers.html">Drivers</a>
+      <a href="customers.html">Customers</a>
+      <a href="reports.html">Analytics</a>
+    </div>
+  </div>
+</body>
+</html>

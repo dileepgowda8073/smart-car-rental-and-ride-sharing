@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Pricing — SmartRide</title>
+  <meta name="description" content="Manage dynamic pricing rules for SmartRide vehicle types — base fare, per-km rate, and peak charges."/>
+  <link rel="stylesheet" href="css/style.css"/>
+  <style>
+    .pricing-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 28px;
+      transition: var(--transition);
+      position: relative;
+      overflow: hidden;
+    }
+    .pricing-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: var(--pgrad);
+    }
+    .pricing-card:hover { border-color: var(--border-active); transform: translateY(-3px); box-shadow: var(--shadow-md); }
+    .price-type-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 20px;
+      font-size: 0.8rem; font-weight: 700;
+      margin-bottom: 20px;
+    }
+    .price-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 0; border-bottom: 1px solid var(--border);
+    }
+    .price-row:last-child { border-bottom: none; }
+    .price-label { font-size: 0.82rem; color: var(--text-secondary); }
+    .price-val   { font-size: 1.1rem; font-weight: 800; }
+    .demand-chip {
+      padding: 4px 12px; border-radius: 20px;
+      font-size: 0.75rem; font-weight: 700;
+    }
+    .demand-Low    { background: rgba(67,233,123,0.15); color: #43E97B; }
+    .demand-Medium { background: rgba(255,179,71,0.15);  color: #FFB347; }
+    .demand-High   { background: rgba(255,101,132,0.15); color: #FF6584; }
+
+    /* Fare Calculator */
+    .calc-card {
+      background: var(--bg-card2);
+      border: 1px solid var(--border-active);
+      border-radius: var(--radius-lg);
+      padding: 32px;
+    }
+    .fare-result {
+      background: linear-gradient(135deg, rgba(108,99,255,0.15), rgba(255,101,132,0.1));
+      border: 1px solid var(--border-active);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      text-align: center;
+      margin-top: 24px;
+    }
+    .fare-result-label { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+    .fare-result-value { font-size: 3rem; font-weight: 800; color: var(--accent2); line-height: 1; }
+    .fare-breakdown { margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .fb-item { background: rgba(0,0,0,0.2); border-radius: 8px; padding: 10px; text-align: center; }
+    .fb-lbl  { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 4px; }
+    .fb-val  { font-size: 0.95rem; font-weight: 700; }
+    .edit-input {
+      width: 100%; background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.95rem;
+      padding: 8px 12px;
+      outline: none;
+      transition: var(--transition);
+    }
+    .edit-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(108,99,255,0.15); }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <div class="main-content">
+    <header class="topbar">
+      <span class="topbar-title">💰 Dynamic Pricing Engine</span>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm" id="editToggleBtn" onclick="toggleEdit()">✏️ Edit Pricing</button>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <div class="page-header">
+        <h1>Pricing Management</h1>
+        <p>Configure base fares, per-km rates, and peak-hour surcharges for each vehicle category.</p>
+      </div>
+
+      <!-- Pricing Cards -->
+      <div class="grid-4 mb-24" id="pricingGrid"></div>
+
+      <!-- Fare Calculator + Demand Controls -->
+      <div class="grid-2 mb-24">
+        <!-- Fare Calculator -->
+        <div class="calc-card">
+          <h3 style="margin-bottom:6px">🧮 Live Fare Calculator</h3>
+          <p style="margin-bottom:24px;font-size:0.88rem">Estimate the fare for any route in real-time.</p>
+
+          <div class="grid-2" style="gap:16px">
+            <div class="form-group" style="margin-bottom:0">
+              <label class="form-label">Vehicle Type</label>
+              <select class="form-control" id="calc_type" onchange="calcFare()">
+                <option>Hatchback</option><option>Sedan</option><option>SUV</option><option>Luxury</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:0">
+              <label class="form-label">Distance (km)</label>
+              <input type="range" id="calc_dist" min="1" max="100" value="15"
+                     oninput="document.getElementById('distVal').textContent=this.value+' km';calcFare()"
+                     style="width:100%;margin-top:8px;accent-color:var(--primary)"/>
+              <div style="text-align:right;font-size:0.85rem;color:var(--text-secondary);margin-top:4px" id="distVal">15 km</div>
+            </div>
+          </div>
+
+          <div style="margin-top:16px;display:flex;align-items:center;gap:12px">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:0.9rem">
+              <input type="checkbox" id="calc_peak" onchange="calcFare()"
+                     style="accent-color:var(--primary);width:16px;height:16px"/>
+              Peak Hour Surcharge
+            </label>
+          </div>
+
+          <div class="fare-result" id="fareResult">
+            <div class="fare-result-label">Estimated Fare</div>
+            <div class="fare-result-value" id="fareResultVal">₹—</div>
+            <div class="fare-breakdown" id="fareBreakdown"></div>
+          </div>
+        </div>
+
+        <!-- Demand Level Controls -->
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">📡 Demand Level Control</h3>
+          </div>
+          <p style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:20px">
+            Adjust real-time demand multipliers per vehicle category to manage dynamic pricing.
+          </p>
+          <div id="demandControls"></div>
+
+          <div style="margin-top:20px;padding:16px;background:var(--bg-card2);border:1px solid var(--border);border-radius:var(--radius-sm)">
+            <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px">ℹ️ Pricing Formula</div>
+            <code style="font-size:0.85rem;color:var(--primary)">Fare = Base + (Distance × Rate/km) + Peak Charge</code>
+            <div style="font-size:0.78rem;color:var(--text-muted);margin-top:8px">Peak charge applies during 8–10am and 5–9pm.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Historical Fare Table -->
+      <div class="card" style="padding:0">
+        <div class="card-header" style="padding:20px 24px 0">
+          <h3 class="card-title">🧾 Recent Fare Records</h3>
+          <span style="font-size:0.82rem;color:var(--text-muted)">From existing bookings</span>
+        </div>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Booking</th><th>Customer</th><th>Vehicle Type</th>
+                <th>Distance</th><th>Base Fare</th><th>Rate Applied</th><th>Total Fare</th>
+              </tr>
+            </thead>
+            <tbody id="fareRecordsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+<script src="js/shared.js"></script>
+<script src="js/data.js"></script>
+<script>
+injectSidebar('pricing');
+
+const typeConfig = {
+  Hatchback: { grad:'linear-gradient(90deg,#6C63FF,#9D8DFF)', badge:'rgba(108,99,255,0.15)', color:'#6C63FF', emoji:'🚙' },
+  Sedan:     { grad:'linear-gradient(90deg,#43E97B,#38D96C)', badge:'rgba(67,233,123,0.15)',  color:'#43E97B', emoji:'🚗' },
+  SUV:       { grad:'linear-gradient(90deg,#FFB347,#FFC96F)', badge:'rgba(255,179,71,0.15)',  color:'#FFB347', emoji:'🚘' },
+  Luxury:    { grad:'linear-gradient(90deg,#FF6584,#FF8FA3)', badge:'rgba(255,101,132,0.15)', color:'#FF6584', emoji:'🏎️' },
+};
+
+let editMode = false;
+
+function toggleEdit() {
+  editMode = !editMode;
+  document.getElementById('editToggleBtn').textContent = editMode ? '💾 Save Changes' : '✏️ Edit Pricing';
+  document.getElementById('editToggleBtn').className   = editMode ? 'btn btn-success btn-sm' : 'btn btn-primary btn-sm';
+  if (!editMode) {
+    // Save edits back to DB
+    DB.pricing.forEach(p => {
+      const base = document.getElementById(`edit_base_${p.id}`);
+      const rate = document.getElementById(`edit_rate_${p.id}`);
+      const peak = document.getElementById(`edit_peak_${p.id}`);
+      if (base) p.base = +base.value;
+      if (rate) p.rate = +rate.value;
+      if (peak) p.peak = +peak.value;
+    });
+    showToast('Pricing rules saved successfully', 'success');
+    calcFare();
+  }
+  renderPricingCards();
+}
+
+function renderPricingCards() {
+  document.getElementById('pricingGrid').innerHTML = DB.pricing.map(p => {
+    const cfg = typeConfig[p.type] || typeConfig.Hatchback;
+    return `
+      <div class="pricing-card" style="--pgrad:${cfg.grad}">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+          <div class="price-type-badge" style="background:${cfg.badge};color:${cfg.color}">
+            ${cfg.emoji} ${p.type}
+          </div>
+          <span class="demand-chip demand-${p.demand}">${p.demand} Demand</span>
+        </div>
+
+        ${editMode ? `
+          <div class="price-row">
+            <span class="price-label">Base Fare (₹)</span>
+            <input type="number" class="edit-input" id="edit_base_${p.id}" value="${p.base}" style="width:100px;text-align:right"/>
+          </div>
+          <div class="price-row">
+            <span class="price-label">Rate / km (₹)</span>
+            <input type="number" class="edit-input" id="edit_rate_${p.id}" value="${p.rate}" style="width:100px;text-align:right"/>
+          </div>
+          <div class="price-row">
+            <span class="price-label">Peak Surcharge (₹)</span>
+            <input type="number" class="edit-input" id="edit_peak_${p.id}" value="${p.peak}" style="width:100px;text-align:right"/>
+          </div>
+        ` : `
+          <div class="price-row">
+            <span class="price-label">Base Fare</span>
+            <span class="price-val" style="color:${cfg.color}">₹${p.base}</span>
+          </div>
+          <div class="price-row">
+            <span class="price-label">Rate per km</span>
+            <span class="price-val">₹${p.rate}<small style="font-size:0.7rem;font-weight:500;color:var(--text-muted)">/km</small></span>
+          </div>
+          <div class="price-row">
+            <span class="price-label">Peak Surcharge</span>
+            <span class="price-val" style="color:#FFB347">₹${p.peak}</span>
+          </div>
+          <div style="margin-top:14px;padding:12px;background:var(--bg-card2);border-radius:var(--radius-sm);text-align:center">
+            <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:4px">10km Sample Fare</div>
+            <div style="font-size:1.4rem;font-weight:800;color:${cfg.color}">₹${p.base + 10*p.rate}</div>
+          </div>
+        `}
+      </div>`;
+  }).join('');
+}
+renderPricingCards();
+
+// ---- Fare Calculator ----
+function calcFare() {
+  const type = document.getElementById('calc_type').value;
+  const dist = +document.getElementById('calc_dist').value;
+  const peak = document.getElementById('calc_peak').checked;
+  const p = DB.getPricing(type);
+  if (!p) return;
+
+  const basePart   = p.base;
+  const distPart   = dist * p.rate;
+  const peakPart   = peak ? p.peak : 0;
+  const total      = (basePart + distPart + peakPart).toFixed(2);
+  const cfg        = typeConfig[type] || typeConfig.Hatchback;
+
+  document.getElementById('fareResultVal').textContent  = '₹' + parseFloat(total).toLocaleString('en-IN');
+  document.getElementById('fareResultVal').style.color  = cfg.color;
+  document.getElementById('fareBreakdown').innerHTML    = `
+    <div class="fb-item">
+      <div class="fb-lbl">Base Fare</div>
+      <div class="fb-val">₹${basePart}</div>
+    </div>
+    <div class="fb-item">
+      <div class="fb-lbl">${dist}km × ₹${p.rate}</div>
+      <div class="fb-val">₹${distPart.toFixed(0)}</div>
+    </div>
+    <div class="fb-item">
+      <div class="fb-lbl">Peak Charge</div>
+      <div class="fb-val" style="color:${peak?'#FFB347':'var(--text-muted)'}">₹${peakPart}</div>
+    </div>`;
+}
+calcFare();
+
+// ---- Demand Controls ----
+document.getElementById('demandControls').innerHTML = DB.pricing.map(p => {
+  const cfg = typeConfig[p.type] || typeConfig.Hatchback;
+  return `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--border)">
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="font-size:1.2rem">${cfg.emoji}</span>
+        <span style="font-weight:600;font-size:0.9rem">${p.type}</span>
+      </div>
+      <div style="display:flex;gap:6px">
+        ${['Low','Medium','High'].map(d=>`
+          <button onclick="setDemand(${p.id},'${d}',this)"
+            class="demand-chip demand-${d}" id="dcbtn_${p.id}_${d}"
+            style="cursor:pointer;border:1px solid transparent;${p.demand===d?'border-color:'+cfg.color+';font-weight:900':''}">${d}</button>
+        `).join('')}
+      </div>
+    </div>`;
+}).join('');
+
+function setDemand(id, level, btn) {
+  const p = DB.pricing.find(x=>x.id===id);
+  if (p) p.demand = level;
+  // Update active styling
+  ['Low','Medium','High'].forEach(d=>{
+    const b = document.getElementById(`dcbtn_${id}_${d}`);
+    if (b) b.style.borderColor = d===level ? typeConfig[p.type]?.color||'var(--primary)' : 'transparent';
+  });
+  renderPricingCards();
+  showToast(`${p.type} demand set to ${level}`, 'success');
+}
+
+// ---- Fare Records Table ----
+document.getElementById('fareRecordsBody').innerHTML = DB.bookings
+  .filter(b=>b.fare>0)
+  .slice(-10).reverse()
+  .map(b=>{
+    const vt  = DB.getVehicleType(b.vid);
+    const p   = DB.getPricing(vt);
+    const cfg = typeConfig[vt];
+    return `<tr>
+      <td><code style="color:var(--primary)">#${b.id}</code></td>
+      <td>${DB.getCustomerName(b.cid)}</td>
+      <td>
+        <span style="display:inline-flex;align-items:center;gap:6px;background:${cfg?.badge||'rgba(108,99,255,0.15)'};color:${cfg?.color||'var(--primary)'};padding:3px 10px;border-radius:20px;font-size:0.78rem;font-weight:700">
+          ${cfg?.emoji||'🚗'} ${vt}
+        </span>
+      </td>
+      <td>${b.dist} km</td>
+      <td style="color:var(--text-secondary)">₹${p?.base||'—'}</td>
+      <td style="color:var(--text-secondary)">₹${p?.rate||'—'}/km</td>
+      <td><strong style="color:var(--accent2)">₹${b.fare}</strong></td>
+    </tr>`;
+  }).join('');
+</script>
+</body>
+</html>

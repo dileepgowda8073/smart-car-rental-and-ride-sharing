@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SmartRide — Driver Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#0F0F1A;--card:#161624;--card2:#1E1E30;--border:rgba(255,255,255,0.08);
+      --primary:#6C63FF;--accent:#FF6584;--green:#43E97B;--gold:#FFB347;
+      --text:#E2E8F0;--muted:#94A3B8;--radius:14px;--sm:8px;
+    }
+    body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+    .glow{position:fixed;inset:0;pointer-events:none;
+      background:radial-gradient(ellipse 60% 40% at 15% 15%,rgba(108,99,255,.12) 0%,transparent 60%),
+                 radial-gradient(ellipse 50% 40% at 85% 85%,rgba(255,101,132,.09) 0%,transparent 60%)}
+
+    /* ── LOGIN ── */
+    #loginPage{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;position:relative;z-index:1}
+    .login-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:40px;width:100%;max-width:420px}
+    .login-logo{text-align:center;margin-bottom:28px}
+    .login-logo .icon{width:56px;height:56px;border-radius:14px;background:linear-gradient(135deg,var(--primary),var(--accent));
+      display:flex;align-items:center;justify-content:center;font-size:1.6rem;margin:0 auto 12px}
+    .login-logo h1{font-size:1.5rem;font-weight:800}
+    .login-logo p{color:var(--muted);font-size:0.85rem;margin-top:4px}
+    .form-group{margin-bottom:16px}
+    label{display:block;font-size:0.82rem;font-weight:600;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em}
+    select,input{width:100%;padding:11px 14px;background:var(--card2);border:1px solid var(--border);border-radius:var(--sm);
+      color:var(--text);font-family:'Outfit',sans-serif;font-size:0.9rem;outline:none;transition:.2s}
+    select:focus,input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(108,99,255,.15)}
+    
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 18px;border-radius:var(--sm);
+      font-family:'Outfit',sans-serif;font-size:0.88rem;font-weight:600;cursor:pointer;border:none;transition:.25s;width:100%;margin-top:8px}
+    .btn-primary{background:linear-gradient(135deg,var(--primary),#5A52E0);color:#fff;box-shadow:0 4px 14px rgba(108,99,255,.35)}
+    .btn-primary:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(108,99,255,.5)}
+    .btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border);width:auto;padding:8px 16px;margin-top:0}
+    .btn-ghost:hover{background:var(--card2);color:var(--text)}
+    .btn-green{background:linear-gradient(135deg,#43E97B,#38D96C);color:#111}
+    .btn-green:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(67,233,123,0.3)}
+    .btn-danger{background:linear-gradient(135deg,#FF6584,#E04F6E);color:#fff}
+    .btn-danger:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(255,101,132,0.3)}
+    .btn-sm{padding:6px 12px;font-size:0.78rem;width:auto;margin-top:0}
+    
+    .quick-picks{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .qp{background:var(--card2);border:1px solid var(--border);border-radius:var(--sm);padding:8px 12px;
+      cursor:pointer;font-size:0.82rem;font-weight:600;transition:.2s;display:flex;align-items:center;gap:6px;flex:1;min-width:120px}
+    .qp:hover{border-color:var(--primary);background:rgba(108,99,255,.12)}
+
+    /* ── PORTAL ── */
+    #portal{display:none;position:relative;z-index:1}
+    .portal-header{background:var(--card);border-bottom:1px solid var(--border);padding:0 24px;
+      display:flex;align-items:center;justify-content:space-between;height:60px;position:sticky;top:0;z-index:10}
+    .portal-logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1rem}
+    .portal-logo .icon{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,var(--primary),var(--accent));
+      display:flex;align-items:center;justify-content:center;font-size:1rem}
+    .user-info{display:flex;align-items:center;gap:12px}
+    .avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--accent));
+      display:flex;align-items:center;justify-content:center;font-weight:700}
+    .portal-body{max-width:960px;margin:0 auto;padding:28px 20px}
+    .section-title{font-size:1rem;font-weight:700;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between}
+    .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:24px}
+    .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    @media(max-width:640px){.grid-3{grid-template-columns:1fr}.grid-2{grid-template-columns:1fr}}
+    
+    .kpi{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;position:relative;overflow:hidden}
+    .kpi-val{font-size:1.6rem;font-weight:800;margin-bottom:2px}
+    .kpi-lbl{font-size:0.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+    
+    .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:20px}
+    .booking-row{display:flex;flex-direction:column;gap:12px;padding:16px;background:var(--card2);
+      border:1px solid var(--border);border-radius:var(--sm);margin-bottom:10px}
+    .booking-header{display:flex;align-items:center;justify-content:space-between}
+    .booking-id{font-size:0.8rem;color:var(--primary);font-weight:700;font-family:monospace}
+    .booking-info{font-size:0.88rem}
+    .booking-info .route{font-weight:600;margin-bottom:4px;font-size:0.95rem}
+    .booking-info .meta{font-size:0.8rem;color:var(--muted);line-height:1.4}
+    
+    .booking-footer{display:flex;align-items:center;justify-content:space-between;margin-top:8px;border-top:1px solid var(--border);padding-top:12px}
+    .fare{font-weight:800;color:var(--green);font-size:1.1rem}
+    .actions-group{display:flex;gap:8px}
+    
+    .badge{padding:3px 10px;border-radius:20px;font-size:0.72rem;font-weight:700;white-space:nowrap}
+    .b-completed{background:rgba(0,201,167,.15);color:#00C9A7}
+    .b-pending{background:rgba(255,179,71,.15);color:var(--gold)}
+    .b-confirmed{background:rgba(108,99,255,.15);color:var(--primary)}
+    .b-ongoing{background:rgba(67,233,123,.15);color:var(--green)}
+    .b-cancelled{background:rgba(255,101,132,.15);color:var(--accent)}
+    .stars{color:var(--gold);font-size:0.85rem;letter-spacing:1px}
+    
+    .empty{text-align:center;padding:40px;color:var(--muted);font-size:0.9rem}
+    .tab-bar{display:flex;gap:4px;background:var(--card2);border-radius:var(--sm);padding:4px;margin-bottom:20px;border:1px solid var(--border)}
+    .tab{flex:1;padding:8px;border-radius:6px;border:none;background:transparent;color:var(--muted);
+      font-family:'Outfit',sans-serif;font-size:0.85rem;font-weight:600;cursor:pointer;transition:.2s;text-align:center}
+    .tab.active{background:var(--primary);color:#fff}
+    
+    .toast{position:fixed;bottom:24px;right:24px;background:var(--card);border:1px solid var(--border);
+      border-radius:var(--sm);padding:12px 18px;font-size:0.88rem;font-weight:600;z-index:999;
+      animation:slideIn .3s ease;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+    @keyframes slideIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+  </style>
+</head>
+<body>
+<div class="glow"></div>
+
+<!-- LOGIN PAGE -->
+<div id="loginPage">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="icon">👨‍✈️</div>
+      <h1>SmartRide</h1>
+      <p>Driver Portal — Manage your duty</p>
+    </div>
+    <div class="form-group">
+      <label>Select Driver Account</label>
+      <select id="loginSelect">
+        <option value="">— Choose a driver —</option>
+      </select>
+    </div>
+    <div class="quick-picks" id="quickPicks"></div>
+    <button class="btn btn-primary" style="margin-top:20px" onclick="doLogin()">🚀 Enter Portal</button>
+    <div style="text-align:center;margin-top:16px;font-size:0.78rem;color:var(--muted)">
+      Admin? <a href="index.html" style="color:var(--primary)">Go to Admin Dashboard →</a>
+    </div>
+  </div>
+</div>
+
+<!-- PORTAL BODY -->
+<div id="portal">
+  <header class="portal-header">
+    <div class="portal-logo">
+      <div class="icon">👨‍✈️</div> SmartRide Driver
+    </div>
+    <div class="user-info">
+      <div>
+        <div style="font-weight:700;font-size:0.9rem" id="hdrName"></div>
+        <div style="font-size:0.75rem;color:var(--muted)" id="hdrLic"></div>
+      </div>
+      <div class="avatar" id="hdrAvatar"></div>
+      <button class="btn btn-ghost btn-sm" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <div class="portal-body">
+    <!-- Driver Stats & Duty Toggle -->
+    <div class="grid-3">
+      <!-- Status Card -->
+      <div class="kpi">
+        <div class="kpi-lbl">Duty Status</div>
+        <div class="kpi-val" id="kpiStatus" style="font-size:1.4rem;margin:4px 0 8px 0">Available</div>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-sm btn-green" onclick="setStatus('Available')">Go Active</button>
+          <button class="btn btn-sm btn-danger" onclick="setStatus('Off Duty')">Go Offline</button>
+        </div>
+      </div>
+
+      <!-- Rating Card -->
+      <div class="kpi">
+        <div class="kpi-lbl">My Rating</div>
+        <div class="kpi-val" id="kpiRating">5.0</div>
+        <div class="stars" id="starsContainer">★★★★★</div>
+      </div>
+
+      <!-- Rides Completed Card -->
+      <div class="kpi">
+        <div class="kpi-lbl">Rides Completed</div>
+        <div class="kpi-val" id="kpiRides">0</div>
+        <div style="font-size:0.78rem;color:var(--muted)">Active and completed bookings</div>
+      </div>
+    </div>
+
+    <!-- Active Rides / Requests View -->
+    <div class="section-title">
+      <h3>📋 Assigned Bookings</h3>
+    </div>
+
+    <div class="tab-bar">
+      <button class="tab active" onclick="switchPortalTab('pending', this)">Pending Requests</button>
+      <button class="tab" onclick="switchPortalTab('active', this)">Active Rides</button>
+      <button class="tab" onclick="switchPortalTab('history', this)">History</button>
+    </div>
+
+    <!-- Tab Contents -->
+    <div class="card">
+      <div id="tabContent"></div>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script>
+let currentDriver = null;
+let activeTab = 'pending';
+
+// Populate login select
+if (typeof DB !== 'undefined') {
+  DB.drivers.forEach(d => {
+    document.getElementById('loginSelect').innerHTML +=
+      `<option value="${d.id}">${d.name} (${d.status})</option>`;
+  });
+  
+  DB.drivers.slice(0, 4).forEach(d => {
+    document.getElementById('quickPicks').innerHTML +=
+      `<div class="qp" onclick="quickLogin(${d.id})">
+         <div style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--accent));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.8rem">${d.name.charAt(0)}</div>
+         <div>
+           <div style="font-weight:700;font-size:0.82rem">${d.name.split(' ')[0]}</div>
+           <div style="font-size:0.72rem;color:var(--muted)">★${d.rating}</div>
+         </div>
+       </div>`;
+  });
+}
+
+function quickLogin(id) {
+  document.getElementById('loginSelect').value = id;
+  doLogin();
+}
+
+function doLogin() {
+  const id = +document.getElementById('loginSelect').value;
+  if (!id) { toast('Please select a driver account', 'error'); return; }
+  currentDriver = DB.drivers.find(d => d.id === id);
+  sessionStorage.setItem('portal_did', id);
+  renderPortal();
+}
+
+function logout() {
+  sessionStorage.removeItem('portal_did');
+  currentDriver = null;
+  document.getElementById('portal').style.display = 'none';
+  document.getElementById('loginPage').style.display = 'flex';
+}
+
+// Auto-resume session
+const savedDid = sessionStorage.getItem('portal_did');
+if (savedDid && typeof DB !== 'undefined') {
+  currentDriver = DB.drivers.find(d => d.id === +savedDid);
+  if (currentDriver) renderPortal();
+}
+
+function setStatus(newStatus) {
+  if (!currentDriver) return;
+  if (currentDriver.status === 'On Ride' && newStatus === 'Off Duty') {
+    toast('Cannot go offline while on a ride!', 'error');
+    return;
+  }
+  currentDriver.status = newStatus; // ES6 Proxy handles PUT request
+  document.getElementById('kpiStatus').textContent = newStatus;
+  
+  // Color code status indicator
+  const kpiEl = document.getElementById('kpiStatus');
+  if (newStatus === 'Available') {
+    kpiEl.style.color = 'var(--green)';
+  } else if (newStatus === 'Off Duty') {
+    kpiEl.style.color = 'var(--accent)';
+  } else {
+    kpiEl.style.color = 'var(--gold)';
+  }
+  
+  toast(`Duty status updated to: ${newStatus}`, 'success');
+  renderPortal();
+}
+
+function renderPortal() {
+  if (!currentDriver) return;
+  
+  document.getElementById('loginPage').style.display = 'none';
+  document.getElementById('portal').style.display = 'block';
+  
+  // Header details
+  document.getElementById('hdrName').textContent = currentDriver.name;
+  document.getElementById('hdrLic').textContent = `Lic: ${currentDriver.license}`;
+  document.getElementById('hdrAvatar').textContent = currentDriver.name.charAt(0);
+  
+  // Status KPI
+  const kpiEl = document.getElementById('kpiStatus');
+  kpiEl.textContent = currentDriver.status;
+  if (currentDriver.status === 'Available') kpiEl.style.color = 'var(--green)';
+  else if (currentDriver.status === 'Off Duty') kpiEl.style.color = 'var(--accent)';
+  else kpiEl.style.color = 'var(--gold)';
+  
+  // Rating KPI
+  document.getElementById('kpiRating').textContent = currentDriver.rating.toFixed(2);
+  document.getElementById('starsContainer').innerHTML = '★'.repeat(Math.floor(currentDriver.rating)) + '☆'.repeat(5 - Math.floor(currentDriver.rating));
+  
+  // Rides count
+  const myRides = DB.bookings.filter(b => b.did === currentDriver.id);
+  const doneCount = myRides.filter(b => b.status === 'Completed').length;
+  document.getElementById('kpiRides').textContent = doneCount;
+  
+  renderTabContent();
+}
+
+function switchPortalTab(tabName, el) {
+  activeTab = tabName;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderTabContent();
+}
+
+function renderTabContent() {
+  const container = document.getElementById('tabContent');
+  const myRides = DB.bookings.filter(b => b.did === currentDriver.id);
+  
+  let filtered = [];
+  if (activeTab === 'pending') {
+    filtered = myRides.filter(b => b.status === 'Pending');
+  } else if (activeTab === 'active') {
+    filtered = myRides.filter(b => ['Confirmed', 'Ongoing'].includes(b.status));
+  } else {
+    filtered = myRides.filter(b => ['Completed', 'Cancelled'].includes(b.status));
+  }
+  
+  // Reverse order so newest requests appear first
+  filtered = filtered.slice().reverse();
+  
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="empty">No bookings found in this section.</div>`;
+    return;
+  }
+  
+  container.innerHTML = filtered.map(b => {
+    let actionsHtml = '';
+    
+    if (b.status === 'Pending') {
+      actionsHtml = `
+        <div class="actions-group">
+          <button class="btn btn-sm btn-green" onclick="handleRideAction(${b.id}, 'Accept')">Accept</button>
+          <button class="btn btn-sm btn-danger" onclick="handleRideAction(${b.id}, 'Reject')">Reject</button>
+        </div>
+      `;
+    } else if (b.status === 'Confirmed') {
+      actionsHtml = `
+        <div class="actions-group">
+          <button class="btn btn-sm btn-primary" onclick="handleRideAction(${b.id}, 'Start')">Start Ride</button>
+        </div>
+      `;
+    } else if (b.status === 'Ongoing') {
+      actionsHtml = `
+        <div class="actions-group">
+          <button class="btn btn-sm btn-green" onclick="handleRideAction(${b.id}, 'Complete')">Complete Ride</button>
+        </div>
+      `;
+    } else {
+      actionsHtml = `<span class="badge ${b.status === 'Completed' ? 'b-completed' : 'b-cancelled'}">${b.status}</span>`;
+    }
+    
+    return `
+      <div class="booking-row">
+        <div class="booking-header">
+          <span class="booking-id">#${b.id}</span>
+          <span class="badge ${b.status === 'Pending' ? 'b-pending' : b.status === 'Confirmed' ? 'b-confirmed' : b.status === 'Ongoing' ? 'b-ongoing' : b.status === 'Completed' ? 'b-completed' : 'b-cancelled'}">${b.status}</span>
+        </div>
+        <div class="booking-info">
+          <div class="route">📍 ${b.pickup} ➔ 🏁 ${b.drop}</div>
+          <div class="meta">
+            <strong>Customer:</strong> ${DB.getCustomerName(b.cid)}<br/>
+            <strong>Distance:</strong> ${b.dist} km • <strong>Vehicle:</strong> ${DB.getVehicleLabel(b.vid)} (${DB.getVehicleNumber(b.vid)})
+          </div>
+        </div>
+        <div class="booking-footer">
+          <div class="fare">₹${b.fare}</div>
+          ${actionsHtml}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function handleRideAction(bookingId, action) {
+  const b = DB.bookings.find(x => x.id === bookingId);
+  if (!b) return;
+  
+  if (action === 'Accept') {
+    b.status = 'Confirmed'; // Trigger proxy set
+    toast(`Booking #${bookingId} accepted!`, 'success');
+  } else if (action === 'Reject') {
+    b.status = 'Cancelled'; // Trigger proxy set
+    toast(`Booking #${bookingId} rejected and cancelled.`, 'error');
+  } else if (action === 'Start') {
+    b.status = 'Ongoing';
+    currentDriver.status = 'On Ride';
+    toast(`Ride #${bookingId} started! Drive safe.`, 'success');
+  } else if (action === 'Complete') {
+    b.status = 'Completed';
+    currentDriver.status = 'Available';
+    toast(`Ride #${bookingId} completed successfully!`, 'success');
+  }
+  
+  renderPortal();
+}
+
+function toast(msg, type = 'success') {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.style.borderColor = type === 'error' ? 'var(--accent)' : type === 'warning' ? 'var(--gold)' : 'var(--green)';
+  t.innerHTML = `<span>${type === 'error' ? '❌' : type === 'warning' ? '⚠️' : '✅'}</span> ${msg}`;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 4000);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Analytics — SmartRide</title>
+  <meta name="description" content="Advanced analytics and reports for SmartRide Car Rental — revenue, trends, and performance."/>
+  <link rel="stylesheet" href="css/style.css"/>
+  <style>
+    .metric-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 0; border-bottom: 1px solid var(--border);
+    }
+    .metric-row:last-child { border-bottom: none; }
+    .metric-label { font-size: 0.88rem; color: var(--text-secondary); }
+    .metric-val   { font-size: 1rem; font-weight: 700; }
+    .leaderboard-row {
+      display: flex; align-items: center; gap: 14px;
+      padding: 12px 0; border-bottom: 1px solid var(--border);
+    }
+    .lb-rank {
+      width: 28px; height: 28px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.78rem; font-weight: 800; flex-shrink: 0;
+    }
+    .rank-1 { background: linear-gradient(135deg, #FFD700, #FFA500); color: #000; }
+    .rank-2 { background: linear-gradient(135deg, #C0C0C0, #A9A9A9); color: #000; }
+    .rank-3 { background: linear-gradient(135deg, #CD7F32, #A0522D); color: #fff; }
+    .rank-n { background: var(--bg-card2); color: var(--text-muted); }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <div class="main-content">
+    <header class="topbar">
+      <span class="topbar-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">📈 Analytics &amp; Reports</span>
+      <div class="topbar-actions" style="flex-shrink:0">
+        <button class="btn btn-ghost btn-sm" onclick="exportCSV('bookings')">⬇️ Bookings CSV</button>
+        <button class="btn btn-ghost btn-sm" onclick="exportCSV('payments')">⬇️ Payments CSV</button>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <div class="page-header">
+        <h1>Analytics Dashboard</h1>
+        <p>Deep insights into bookings, revenue, fleet utilization, and driver performance.</p>
+      </div>
+
+      <!-- Summary KPIs -->
+      <div class="grid-4 mb-24" id="analyticsKpis"></div>
+
+      <!-- Row 1: Revenue Chart + Vehicle Type Revenue -->
+      <div class="grid-2 mb-24">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">📊 Bookings by Status</h3>
+          </div>
+          <div id="bookingStatusChart"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">🚗 Revenue by Vehicle Type</h3>
+          </div>
+          <div class="chart-area" id="revByTypeChart" style="min-height:200px"></div>
+        </div>
+      </div>
+
+      <!-- Row 2: Top Customers + Top Drivers -->
+      <div class="grid-2 mb-24">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">🏆 Top Customers by Spending</h3>
+          </div>
+          <div id="topCustomers"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">⭐ Top Drivers by Rating</h3>
+          </div>
+          <div id="topDriversRep"></div>
+        </div>
+      </div>
+
+      <!-- Row 3: Fleet Utilization + Payment Methods -->
+      <div class="grid-2 mb-24">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">🚘 Fleet Utilization Rate</h3>
+          </div>
+          <div id="fleetUtil"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">💳 Payment Method Share</h3>
+          </div>
+          <div id="payMethodShare"></div>
+        </div>
+      </div>
+
+      <!-- Row 4: Key Metrics Table -->
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">📋 Key Performance Metrics</h3>
+        </div>
+        <div class="grid-2">
+          <div id="kpmLeft"></div>
+          <div id="kpmRight"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+<script src="js/shared.js"></script>
+<script src="js/data.js"></script>
+<script>
+injectSidebar('reports');
+
+// ---- KPIs ----
+const completedPay  = DB.payments.filter(p=>p.status==='Completed');
+const totalRevenue  = completedPay.reduce((s,p)=>s+p.amount,0);
+const completedBook = DB.bookings.filter(b=>b.status==='Completed');
+const avgFare       = completedBook.length ? (completedBook.reduce((s,b)=>s+b.fare,0)/completedBook.length) : 0;
+const totalKm       = DB.bookings.reduce((s,b)=>s+b.dist,0);
+const cancellRate   = ((DB.bookings.filter(b=>b.status==='Cancelled').length/DB.bookings.length)*100).toFixed(1);
+
+const kpis = [
+  { icon:'💰', label:'Total Revenue',    val:'₹'+totalRevenue.toLocaleString('en-IN',{maximumFractionDigits:0}),  grad:'linear-gradient(90deg,#6C63FF,#9D8DFF)', bg:'rgba(108,99,255,0.15)' },
+  { icon:'📊', label:'Avg Fare/Ride',    val:'₹'+avgFare.toFixed(0),                                              grad:'linear-gradient(90deg,#43E97B,#38D96C)', bg:'rgba(67,233,123,0.15)' },
+  { icon:'🛣️', label:'Total Distance',   val:totalKm.toFixed(0)+' km',                                            grad:'linear-gradient(90deg,#FFB347,#FFC96F)', bg:'rgba(255,179,71,0.15)' },
+  { icon:'❌', label:'Cancellation Rate',val:cancellRate+'%',                                                      grad:'linear-gradient(90deg,#FF6584,#FF8FA3)', bg:'rgba(255,101,132,0.15)' },
+];
+document.getElementById('analyticsKpis').innerHTML = kpis.map(k=>`
+  <div class="stat-card" style="--grad:${k.grad};--icon-bg:${k.bg}">
+    <div class="stat-icon">${k.icon}</div>
+    <div class="stat-value" style="font-size:1.4rem">${k.val}</div>
+    <div class="stat-label">${k.label}</div>
+  </div>`).join('');
+
+// ---- Booking Status Chart ----
+const statusCounts = {};
+DB.bookings.forEach(b=>statusCounts[b.status]=(statusCounts[b.status]||0)+1);
+const statusColors = { Completed:'#00C9A7', Cancelled:'#FF6584', Ongoing:'#43E97B', Confirmed:'#6C63FF', Pending:'#FFB347' };
+document.getElementById('bookingStatusChart').innerHTML = Object.entries(statusCounts).map(([s,c])=>`
+  <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)">
+    <div style="width:10px;height:10px;border-radius:50%;background:${statusColors[s]||'#999'};flex-shrink:0"></div>
+    <div style="flex:1">
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+        <span style="font-size:0.9rem;font-weight:600">${s}</span>
+        <span style="font-weight:700;color:${statusColors[s]||'var(--text-primary)'}">${c} <span style="color:var(--text-muted);font-size:0.78rem">(${Math.round(c/DB.bookings.length*100)}%)</span></span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width:${(c/DB.bookings.length)*100}%;background:${statusColors[s]||'var(--primary)'}"></div>
+      </div>
+    </div>
+  </div>`).join('');
+
+// ---- Revenue by Vehicle Type (Bar Chart) ----
+const revByType = {};
+DB.bookings.forEach(b=>{
+  const t=DB.getVehicleType(b.vid);
+  revByType[t]=(revByType[t]||0)+b.fare;
+});
+const maxRev = Math.max(...Object.values(revByType));
+const typeColors = { Hatchback:'#6C63FF', Sedan:'#43E97B', SUV:'#FFB347', Luxury:'#FF6584' };
+document.getElementById('revByTypeChart').innerHTML = Object.entries(revByType).map(([t,r])=>`
+  <div class="bar-col">
+    <div style="font-size:0.75rem;color:var(--text-secondary);margin-bottom:4px">₹${Math.round(r/1000)}k</div>
+    <div class="bar" style="height:${Math.round((r/maxRev)*160)}px;background:${typeColors[t]||'var(--primary)'}"></div>
+    <div class="bar-label">${t}</div>
+  </div>`).join('');
+
+// ---- Top Customers by Spending ----
+const custSpend = DB.customers.map(c=>{
+  const bookIds = DB.bookings.filter(b=>b.cid===c.id).map(b=>b.id);
+  const spent = DB.payments.filter(p=>bookIds.includes(p.bid)&&p.status==='Completed').reduce((s,p)=>s+p.amount,0);
+  return { ...c, spent };
+}).sort((a,b)=>b.spent-a.spent).slice(0,5);
+
+document.getElementById('topCustomers').innerHTML = custSpend.map((c,i)=>`
+  <div class="leaderboard-row">
+    <div class="lb-rank ${i<3?'rank-'+(i+1):'rank-n'}">${i+1}</div>
+    <div style="flex:1">
+      <div style="font-weight:600;font-size:0.9rem">${c.name}</div>
+      <div style="font-size:0.75rem;color:var(--text-muted)">${DB.bookings.filter(b=>b.cid===c.id).length} bookings • ⭐ ${c.rating}</div>
+    </div>
+    <div style="font-weight:700;color:var(--accent2)">₹${c.spent.toLocaleString('en-IN',{maximumFractionDigits:0})}</div>
+  </div>`).join('');
+
+// ---- Top Drivers by Rating ----
+const topDrv = [...DB.drivers].sort((a,b)=>b.rating-a.rating).slice(0,5);
+document.getElementById('topDriversRep').innerHTML = topDrv.map((d,i)=>`
+  <div class="leaderboard-row">
+    <div class="lb-rank ${i<3?'rank-'+(i+1):'rank-n'}">${i+1}</div>
+    <div style="flex:1">
+      <div style="font-weight:600;font-size:0.9rem">${d.name}</div>
+      <div style="font-size:0.75rem;color:var(--text-muted)">${d.exp} yrs exp • ${DB.bookings.filter(b=>b.did===d.id&&b.status==='Completed').length} rides completed</div>
+    </div>
+    <div>${renderStars(d.rating)}</div>
+  </div>`).join('');
+
+// ---- Fleet Utilization ----
+const types = ['Hatchback','Sedan','SUV','Luxury'];
+document.getElementById('fleetUtil').innerHTML = types.map(t=>{
+  const total   = DB.vehicles.filter(v=>v.type===t).length;
+  const booked  = DB.vehicles.filter(v=>v.type===t && v.status==='Booked').length;
+  const avail   = DB.vehicles.filter(v=>v.type===t && v.status==='Available').length;
+  const util    = total ? Math.round((booked/total)*100) : 0;
+  return `
+    <div style="padding:12px 0;border-bottom:1px solid var(--border)">
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+        <span style="font-weight:600;font-size:0.9rem">${t}</span>
+        <span style="font-size:0.82rem;color:var(--text-muted)">${booked}/${total} booked • ${avail} free</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width:${util}%;background:${typeColors[t]||'var(--primary)'}"></div>
+      </div>
+      <div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px">${util}% utilization</div>
+    </div>`;
+}).join('');
+
+// ---- Payment Method Share ----
+const methShare = {};
+DB.payments.filter(p=>p.status==='Completed').forEach(p=>{
+  if (!methShare[p.method]) methShare[p.method]={count:0,total:0};
+  methShare[p.method].count++;
+  methShare[p.method].total+=p.amount;
+});
+const methColors  = { Online:'#6C63FF', Cash:'#43E97B', Wallet:'#FFB347' };
+const methTotal   = Object.values(methShare).reduce((s,m)=>s+m.total,0);
+document.getElementById('payMethodShare').innerHTML = Object.entries(methShare).map(([m,d])=>`
+  <div style="padding:12px 0;border-bottom:1px solid var(--border)">
+    <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+      <span style="font-weight:600;font-size:0.9rem">${m === 'Online'?'💳':m==='Cash'?'💵':'👛'} ${m}</span>
+      <span style="font-weight:700;color:${methColors[m]||'var(--primary)'}">₹${d.total.toLocaleString('en-IN',{maximumFractionDigits:0})} (${Math.round(d.total/methTotal*100)}%)</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" style="width:${(d.total/methTotal)*100}%;background:${methColors[m]||'var(--primary)'}"></div>
+    </div>
+    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px">${d.count} transactions</div>
+  </div>`).join('');
+
+// ---- Key Performance Metrics ----
+const avgDist   = (DB.bookings.reduce((s,b)=>s+b.dist,0)/DB.bookings.length).toFixed(1);
+const avgDriver = (DB.drivers.reduce((s,d)=>s+d.rating,0)/DB.drivers.length).toFixed(2);
+const topBranch = DB.branches.map(b=>{
+  const bv = DB.vehicles.filter(v=>v.branch_id===b.id).map(v=>v.id);
+  const rev= DB.payments.filter(p=>DB.bookings.some(bk=>bk.id===p.bid&&bv.includes(bk.vid))&&p.status==='Completed').reduce((s,p)=>s+p.amount,0);
+  return { name:b.name, rev };
+}).sort((a,b)=>b.rev-a.rev)[0];
+
+const metricsL = [
+  ['Total Bookings',        DB.bookings.length],
+  ['Completed Rides',       completedBook.length],
+  ['Total Customers',       DB.customers.length],
+  ['Total Drivers',         DB.drivers.length],
+  ['Total Vehicles',        DB.vehicles.length],
+  ['Total Branches',        DB.branches.length],
+];
+const metricsR = [
+  ['Avg Distance / Ride',   avgDist+' km'],
+  ['Avg Fare / Ride',       '₹'+avgFare.toFixed(0)],
+  ['Avg Driver Rating',     '⭐ '+avgDriver],
+  ['Best Branch',           topBranch?.name||'—'],
+  ['Cancellation Rate',     cancellRate+'%'],
+  ['Total Distance Covered',totalKm.toFixed(0)+' km'],
+];
+
+function metricRows(arr) {
+  return arr.map(([l,v])=>`
+    <div class="metric-row">
+      <span class="metric-label">${l}</span>
+      <span class="metric-val">${v}</span>
+    </div>`).join('');
+}
+document.getElementById('kpmLeft').innerHTML  = metricRows(metricsL);
+document.getElementById('kpmRight').innerHTML = metricRows(metricsR);
+
+// ---- CSV Export ----
+function exportCSV(type) {
+  let headers, rows, filename;
+
+  if (type === 'bookings') {
+    filename = 'smartride_bookings.csv';
+    headers  = ['ID','Customer','Driver','Vehicle','Type','Pickup','Drop','Distance(km)','Date','Fare(INR)','Status'];
+    rows = DB.bookings.map(b => [
+      b.id,
+      DB.getCustomerName(b.cid),
+      DB.getDriverName(b.did),
+      DB.getVehicleLabel(b.vid),
+      DB.getVehicleType(b.vid),
+      b.pickup,
+      b.drop,
+      b.dist,
+      b.date,
+      b.fare,
+      b.status
+    ]);
+  } else {
+    filename = 'smartride_payments.csv';
+    headers  = ['PayID','BookingID','Customer','Method','Amount(INR)','Status','Date'];
+    rows = DB.payments.map(p => {
+      const bk = DB.bookings.find(b=>b.id===p.bid);
+      return [
+        p.id, p.bid,
+        bk ? DB.getCustomerName(bk.cid) : '—',
+        p.method, p.amount, p.status, p.date
+      ];
+    });
+  }
+
+  const escape = v => `"${String(v).replace(/"/g,'""')}"`;
+  const csv    = [headers, ...rows].map(r => r.map(escape).join(',')).join('\n');
+  const blob   = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url    = URL.createObjectURL(blob);
+  const a      = Object.assign(document.createElement('a'), { href:url, download:filename });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast(`${filename} downloaded`, 'success');
+}
+</script>
+</body>
+</html>

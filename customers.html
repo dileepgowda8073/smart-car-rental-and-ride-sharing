@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Customers — SmartRide</title>
+  <meta name="description" content="View and manage customer profiles, wallet balances, and booking history."/>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+<div class="layout">
+  <div class="main-content">
+    <header class="topbar">
+      <span class="topbar-title">👥 Customer Management</span>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm" onclick="openModal('addCustModal')">+ Add Customer</button>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <div class="page-header">
+        <h1>Customers</h1>
+        <p>Manage customer profiles, wallet balances and rental history.</p>
+      </div>
+
+      <!-- KPIs -->
+      <div class="grid-4 mb-24" id="custKpis"></div>
+
+      <!-- Filter Bar -->
+      <div class="filter-bar">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" class="form-control" id="cSearch" placeholder="Search name, email, license…" oninput="renderCustomers()"/>
+        </div>
+        <select class="form-control" id="cRating" onchange="renderCustomers()" style="width:auto;min-width:160px">
+          <option value="">All Ratings</option>
+          <option value="5">5★ (Excellent)</option>
+          <option value="4">4★+ (Good)</option>
+          <option value="3">3★+ (Average)</option>
+        </select>
+      </div>
+
+      <!-- Table -->
+      <div class="card" style="padding:0">
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th><th>Customer</th><th>Contact</th><th>License</th>
+                <th>Wallet</th><th>Rating</th><th>Bookings</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="custBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Customer Modal -->
+<div class="modal-overlay" id="addCustModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>👤 Add New Customer</h3>
+      <button class="modal-close" onclick="closeModal('addCustModal')">✕</button>
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label class="form-label">Full Name</label>
+        <input type="text" class="form-control" id="ac_name" placeholder="e.g. Rohan Gupta"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Phone Number</label>
+        <input type="tel" class="form-control" id="ac_phone" placeholder="9800000000"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <input type="email" class="form-control" id="ac_email" placeholder="rohan@example.com"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">License Number</label>
+        <input type="text" class="form-control" id="ac_lic" placeholder="KA06-2024-001234"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Initial Wallet Balance (₹)</label>
+        <input type="number" class="form-control" id="ac_wallet" value="0" min="0"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Address</label>
+        <input type="text" class="form-control" id="ac_address" placeholder="e.g. Koramangala, Bengaluru"/>
+      </div>
+    </div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="addCustomer()">✅ Register Customer</button>
+  </div>
+</div>
+
+<!-- Customer Detail Modal -->
+<div class="modal-overlay" id="custDetailModal">
+  <div class="modal" style="max-width:640px">
+    <div class="modal-header">
+      <h3 id="cd_title">Customer Profile</h3>
+      <button class="modal-close" onclick="closeModal('custDetailModal')">✕</button>
+    </div>
+    <div id="cd_body"></div>
+    <div style="margin-top:20px;display:flex;gap:10px" id="cd_actions"></div>
+  </div>
+</div>
+
+<!-- Top-up Wallet Modal -->
+<div class="modal-overlay" id="walletModal">
+  <div class="modal" style="max-width:400px">
+    <div class="modal-header">
+      <h3>👛 Top-up Wallet</h3>
+      <button class="modal-close" onclick="closeModal('walletModal')">✕</button>
+    </div>
+    <p id="walletCustName" style="margin-bottom:16px;color:var(--text-secondary)"></p>
+    <div class="form-group">
+      <label class="form-label">Amount (₹)</label>
+      <input type="number" class="form-control" id="walletAmount" min="1" value="500"/>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:20px" id="quickAmounts"></div>
+    <button class="btn btn-success" style="width:100%;justify-content:center" onclick="topupWallet()">💳 Add to Wallet</button>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+<script src="js/shared.js"></script>
+<script src="js/data.js"></script>
+<script>
+injectSidebar('customers');
+
+function buildKpis() {
+  const totalWallet = DB.customers.reduce((s,c)=>s+c.wallet,0);
+  const avgRating   = (DB.customers.reduce((s,c)=>s+c.rating,0)/DB.customers.length).toFixed(2);
+  const topCustomer = [...DB.customers].sort((a,b)=>DB.bookings.filter(bk=>bk.cid===b.id).length - DB.bookings.filter(bk=>bk.cid===a.id).length)[0];
+  const kpis = [
+    { icon:'👥', label:'Total Customers',   val: DB.customers.length,                                 grad:'linear-gradient(90deg,#6C63FF,#9D8DFF)', bg:'rgba(108,99,255,0.15)' },
+    { icon:'👛', label:'Total Wallet Bal.', val:'₹'+totalWallet.toLocaleString('en-IN'),              grad:'linear-gradient(90deg,#43E97B,#38D96C)', bg:'rgba(67,233,123,0.15)' },
+    { icon:'⭐', label:'Avg Rating',        val: avgRating,                                           grad:'linear-gradient(90deg,#FFB347,#FFC96F)', bg:'rgba(255,179,71,0.15)' },
+    { icon:'🏆', label:'Top Customer',      val: topCustomer?.name.split(' ')[0]||'—',                grad:'linear-gradient(90deg,#FF6584,#FF8FA3)', bg:'rgba(255,101,132,0.15)' },
+  ];
+  document.getElementById('custKpis').innerHTML = kpis.map(k=>`
+    <div class="stat-card" style="--grad:${k.grad};--icon-bg:${k.bg}">
+      <div class="stat-icon">${k.icon}</div>
+      <div class="stat-value" style="font-size:1.4rem">${k.val}</div>
+      <div class="stat-label">${k.label}</div>
+    </div>`).join('');
+}
+buildKpis();
+
+function renderCustomers() {
+  const q   = document.getElementById('cSearch').value.toLowerCase();
+  const rat = +document.getElementById('cRating').value;
+
+  const filtered = DB.customers.filter(c => {
+    const txt = `${c.name} ${c.email} ${c.license}`.toLowerCase();
+    return (!q || txt.includes(q)) && (!rat || c.rating >= rat);
+  });
+
+  document.getElementById('custBody').innerHTML = filtered.map(c=>`
+    <tr>
+      <td><code style="color:var(--primary)">${c.id}</code></td>
+      <td>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--accent));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.85rem;flex-shrink:0">${c.name.charAt(0)}</div>
+          <div>
+            <div style="font-weight:600">${c.name}</div>
+            <div style="font-size:0.75rem;color:var(--text-muted)">${c.email}</div>
+          </div>
+        </div>
+      </td>
+      <td style="font-size:0.82rem;color:var(--text-secondary)">${c.phone}</td>
+      <td><code style="font-size:0.78rem;color:var(--text-muted)">${c.license}</code></td>
+      <td>
+        <div style="font-weight:700;color:var(--accent2)">₹${c.wallet.toLocaleString('en-IN')}</div>
+      </td>
+      <td>${renderStars(c.rating)}</td>
+      <td>
+        <span style="background:rgba(108,99,255,0.15);color:var(--primary);padding:3px 10px;border-radius:20px;font-size:0.78rem;font-weight:700">${DB.bookings.filter(b=>b.cid===c.id).length}</span>
+      </td>
+      <td style="display:flex;gap:6px">
+        <button class="btn btn-ghost btn-sm" onclick="showCustDetail(${c.id})">Profile</button>
+        <button class="btn btn-ghost btn-sm" onclick="openWalletModal(${c.id})">👛 Top-up</button>
+      </td>
+    </tr>`).join('');
+}
+renderCustomers();
+
+function showCustDetail(id) {
+  const c = DB.customers.find(x=>x.id===id);
+  if (!c) return;
+  const bookings = DB.bookings.filter(b=>b.cid===id);
+  const spent = DB.payments.filter(p=>bookings.some(b=>b.id===p.bid)&&p.status==='Completed').reduce((s,p)=>s+p.amount,0);
+
+  document.getElementById('cd_title').textContent = `👤 ${c.name}`;
+  document.getElementById('cd_body').innerHTML = `
+    <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px">
+      <div style="width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--accent));display:flex;align-items:center;justify-content:center;font-size:1.8rem;font-weight:700">${c.name.charAt(0)}</div>
+      <div>
+        <div style="font-size:1.2rem;font-weight:700">${c.name}</div>
+        <div style="color:var(--text-muted);font-size:0.85rem">${c.email}</div>
+        <div style="margin-top:6px">${renderStars(c.rating)}</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px">
+      ${[['Phone',c.phone],['License',c.license],['Wallet Balance','₹'+c.wallet.toLocaleString('en-IN')],
+         ['Total Bookings',bookings.length],['Total Spent','₹'+spent.toLocaleString('en-IN',{maximumFractionDigits:0})],
+         ['Rating','⭐ '+c.rating]].map(([l,v])=>`
+        <div style="background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;padding:12px">
+          <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px;text-transform:uppercase">${l}</div>
+          <div style="font-weight:600">${v}</div>
+        </div>`).join('')}
+    </div>
+    <h4 style="margin-bottom:12px">Recent Bookings</h4>
+    ${bookings.slice(-3).reverse().map(b=>`
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;margin-bottom:8px;font-size:0.85rem">
+        <span><code style="color:var(--primary)">#${b.id}</code> ${b.pickup} → ${b.drop} (${b.dist}km)</span>
+        <div style="display:flex;gap:8px;align-items:center"><strong style="color:var(--accent2)">₹${b.fare}</strong>${statusBadge(b.status)}</div>
+      </div>`).join('') || '<div style="color:var(--text-muted);font-size:0.85rem">No bookings yet</div>'}`;
+
+  document.getElementById('cd_actions').innerHTML = `
+    <button class="btn btn-primary btn-sm" onclick="closeModal('custDetailModal');openWalletModal(${id})">👛 Top-up Wallet</button>
+    <button class="btn btn-ghost btn-sm" onclick="closeModal('custDetailModal')">Close</button>`;
+  openModal('custDetailModal');
+}
+
+let activeWalletId = null;
+function openWalletModal(id) {
+  activeWalletId = id;
+  const c = DB.customers.find(x=>x.id===id);
+  document.getElementById('walletCustName').textContent =
+    'Customer: ' + (c?.name||'') + ' — Current Balance: ₹' + (c?.wallet||0).toLocaleString('en-IN');
+  // Render quick-amount buttons safely via JS
+  document.getElementById('quickAmounts').innerHTML =
+    [100,250,500,1000].map(a=>
+      '<button class="btn btn-ghost btn-sm" onclick="document.getElementById(\'walletAmount\').value=' + a + '">+₹' + a + '</button>'
+    ).join('');
+  openModal('walletModal');
+}
+function topupWallet() {
+  const amt = +document.getElementById('walletAmount').value;
+  if (!amt || amt <= 0) { showToast('Enter a valid amount', 'error'); return; }
+  const c = DB.customers.find(x=>x.id===activeWalletId);
+  if (c) c.wallet += amt;
+  closeModal('walletModal');
+  buildKpis();
+  renderCustomers();
+  showToast(`₹${amt} added to ${c?.name}'s wallet`, 'success');
+}
+
+function addCustomer() {
+  const name   = document.getElementById('ac_name').value.trim();
+  const phone  = document.getElementById('ac_phone').value.trim();
+  const email  = document.getElementById('ac_email').value.trim();
+  const lic    = document.getElementById('ac_lic').value.trim();
+  const wallet = +document.getElementById('ac_wallet').value;
+  if (!name || !phone || !email || !lic) { showToast('Please fill all required fields', 'error'); return; }
+  const id = DB.customers.length + 1;
+  DB.customers.push({ id, name, phone, email, license:lic, wallet, rating:5.00, bookings:0 });
+  closeModal('addCustModal');
+  buildKpis();
+  renderCustomers();
+  showToast(`${name} registered as customer`, 'success');
+}
+</script>
+</body>
+</html>

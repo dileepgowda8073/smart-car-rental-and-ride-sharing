@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Login — SmartRide Car Rental</title>
+  <meta name="description" content="Log in to SmartRide, the smart car rental & ride-sharing management system."/>
+  <link rel="stylesheet" href="css/style.css"/>
+  <style>
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      background: var(--bg-base);
+      overflow-y: auto;
+      padding: 30px 0;
+    }
+    @media (max-height: 850px) {
+      body {
+        align-items: flex-start;
+      }
+    }
+    .bg-orb {
+      position: fixed; border-radius: 50%; filter: blur(80px); pointer-events: none; z-index: 0;
+    }
+    .orb1 { width: 420px; height: 420px; background: rgba(108,99,255,0.18);
+             top: -100px; left: -100px; }
+    .orb2 { width: 320px; height: 320px; background: rgba(255,101,132,0.12);
+             bottom: -80px; right: -80px; }
+
+    .login-wrap {
+      position: relative; z-index: 1;
+      display: grid; grid-template-columns: 1.1fr 1fr;
+      max-width: 960px; width: 94%;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+      box-shadow: var(--shadow-lg);
+      margin: auto;
+    }
+
+    /* Hero Panel */
+    .login-hero {
+      background: linear-gradient(145deg, #1a1045 0%, #0d0e1a 100%);
+      padding: 40px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      position: relative; overflow: hidden;
+    }
+    .login-hero::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(circle at 30% 50%, rgba(108,99,255,0.25) 0%, transparent 70%);
+    }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(108,99,255,0.15); border: 1px solid rgba(108,99,255,0.3);
+      color: var(--primary); padding: 6px 14px; border-radius: 20px;
+      font-size: 0.78rem; font-weight: 600; letter-spacing: 0.06em;
+      width: fit-content; z-index: 1; position: relative;
+    }
+    .hero-content { position: relative; z-index: 1; }
+    .hero-content h1 { font-size: 2.1rem; line-height: 1.25; margin-bottom: 12px; }
+    .hero-content p  { font-size: 0.88rem; color: var(--text-secondary); }
+    .hero-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 24px; }
+    .hero-stat {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 10px 12px;
+    }
+    .hero-stat .val { font-size: 1.35rem; font-weight: 800; color: var(--primary); }
+    .hero-stat .lbl { font-size: 0.72rem; color: var(--text-muted); margin-top: 1px; }
+    .floating-car {
+      font-size: 4.5rem; text-align: center; margin: 16px 0;
+      animation: floatCar 3s ease-in-out infinite;
+      position: relative; z-index: 1;
+    }
+    @keyframes floatCar {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-10px); }
+    }
+
+    /* Form Panel */
+    .login-form-panel {
+      padding: 36px 40px;
+      display: flex; flex-direction: column; justify-content: center;
+    }
+    .form-logo { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; }
+    .form-logo .logo-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      border-radius: 8px; display: flex; align-items: center;
+      justify-content: center; font-size: 1.1rem;
+    }
+    .form-logo h2 { font-size: 1.1rem; }
+    .form-logo p  { font-size: 0.72rem; color: var(--text-muted); }
+    .login-title    { font-size: 1.5rem; font-weight: 800; margin-bottom: 4px; }
+    .login-subtitle { font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 20px; }
+
+    .input-icon-wrap { position: relative; }
+    .input-icon-wrap .i-icon {
+      position: absolute; left: 14px; top: 50%;
+      transform: translateY(-50%); color: var(--text-muted); font-size: 0.95rem;
+    }
+    .input-icon-wrap .form-control { padding-left: 42px; }
+
+    .role-selector { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 16px; }
+    .role-btn {
+      padding: 9px; border: 1px solid var(--border);
+      border-radius: var(--radius-sm); background: var(--bg-input);
+      color: var(--text-secondary); font-family: 'Outfit', sans-serif;
+      font-size: 0.8rem; font-weight: 600; cursor: pointer;
+      transition: var(--transition); text-align: center;
+    }
+    .role-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .role-btn.active { border-color: var(--primary); background: rgba(108,99,255,0.15); color: var(--primary); }
+
+    .forgot-link {
+      font-size: 0.8rem; color: var(--primary); text-align: right;
+      display: block; margin-top: 4px; cursor: pointer;
+    }
+    .forgot-link:hover { text-decoration: underline; }
+    .divider { display: flex; align-items: center; gap: 10px; margin: 16px 0; }
+    .divider hr { flex: 1; border: none; border-top: 1px solid var(--border); }
+    .divider span { font-size: 0.75rem; color: var(--text-muted); }
+    .demo-accounts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .demo-btn {
+      padding: 8px; border: 1px solid var(--border);
+      border-radius: var(--radius-sm); background: var(--bg-input);
+      color: var(--text-secondary); font-size: 0.75rem; cursor: pointer;
+      transition: var(--transition); font-family: 'Outfit', sans-serif;
+      text-overflow: ellipsis; overflow: hidden; white-space: nowrap;
+    }
+    .demo-btn:hover { background: var(--bg-card2); color: var(--text-primary); border-color: var(--border-active); }
+    .demo-btn .demo-role { font-weight: 700; font-size: 0.65rem; color: var(--primary); display: block; margin-bottom: 1px; }
+
+    @media (max-width: 768px) {
+      .login-wrap { grid-template-columns: 1fr; }
+      .login-hero { display: none; }
+      .login-form-panel { padding: 32px 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-orb orb1"></div>
+  <div class="bg-orb orb2"></div>
+
+  <div class="login-wrap">
+    <!-- Hero Panel -->
+    <div class="login-hero">
+      <div class="hero-badge">🚗 Smart Fleet Platform</div>
+      <div class="floating-car">🚗</div>
+      <div class="hero-content">
+        <h1>Smart Car Rental &amp; Ride-Sharing</h1>
+        <p>A complete database-driven system for managing fleets, bookings, drivers &amp; payments.</p>
+        <div class="hero-stats">
+          <div class="hero-stat"><div class="val">10+</div><div class="lbl">Vehicles</div></div>
+          <div class="hero-stat"><div class="val">8</div><div class="lbl">Drivers</div></div>
+          <div class="hero-stat"><div class="val">12</div><div class="lbl">Bookings</div></div>
+          <div class="hero-stat"><div class="val">4</div><div class="lbl">Branches</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Form Panel -->
+    <div class="login-form-panel">
+      <div class="form-logo">
+        <div class="logo-icon">🚗</div>
+        <div>
+          <h2>SmartRide</h2>
+          <p>Management System</p>
+        </div>
+      </div>
+
+      <!-- Sign In View -->
+      <div id="loginFormContainer">
+        <h2 class="login-title">Welcome Back 👋</h2>
+        <p class="login-subtitle">Sign in to your account</p>
+
+        <!-- Role Selector -->
+        <div class="role-selector" id="roleSelector">
+          <button class="role-btn active" data-role="admin" onclick="selectRole('admin',this)">🔑 Admin</button>
+          <button class="role-btn" data-role="customer" onclick="selectRole('customer',this)">👤 Customer</button>
+          <button class="role-btn" data-role="driver" onclick="selectRole('driver',this)">🚙 Driver</button>
+        </div>
+
+        <form id="loginForm" onsubmit="handleLogin(event)">
+          <div class="form-group">
+            <label class="form-label" for="loginEmail">Email Address</label>
+            <div class="input-icon-wrap">
+              <span class="i-icon">✉️</span>
+              <input type="email" id="loginEmail" class="form-control"
+                     placeholder="admin@smartride.com" value="admin@smartride.com" required/>
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom: 12px;">
+            <label class="form-label" for="loginPass">Password</label>
+            <div class="input-icon-wrap">
+              <span class="i-icon">🔒</span>
+              <input type="password" id="loginPass" class="form-control"
+                     placeholder="••••••••" value="admin123" required/>
+            </div>
+            <span class="forgot-link">Forgot password?</span>
+          </div>
+          <button type="submit" class="btn btn-primary" id="loginBtn"
+                  style="width:100%; justify-content:center; padding:12px; font-size:0.95rem; margin-top:8px;">
+            Sign In →
+          </button>
+        </form>
+
+        <p style="text-align:center; margin-top: 14px; font-size: 0.85rem; color: var(--text-secondary);">
+          Don't have an account? <span style="color: var(--primary); font-weight: 700; cursor: pointer; text-decoration: underline;" onclick="toggleAuthMode('signup')">Sign Up</span>
+        </p>
+
+        <div class="divider"><hr/><span>Demo Accounts</span><hr/></div>
+        <div class="demo-accounts">
+          <button class="demo-btn" onclick="fillDemo('admin@smartride.com','admin123','admin')">
+            <span class="demo-role">ADMIN</span>admin@smartride.com
+          </button>
+          <button class="demo-btn" onclick="fillDemo('aarav@example.com','pass123','customer')">
+            <span class="demo-role">CUSTOMER</span>aarav@example.com
+          </button>
+          <button class="demo-btn" onclick="fillDemo('ravi@example.com','pass123','driver')">
+            <span class="demo-role">DRIVER</span>Ravi Kumar
+          </button>
+        </div>
+      </div>
+
+      <!-- Sign Up / Register View -->
+      <div id="signupFormContainer" style="display: none;">
+        <h2 class="login-title">Create Account 🚀</h2>
+        <p class="login-subtitle">Join SmartRide customer or driver network</p>
+
+        <!-- Signup Role Selector -->
+        <div class="role-selector" id="signupRoleSelector" style="grid-template-columns: 1fr 1fr; margin-bottom: 14px;">
+          <button class="role-btn active" data-signup-role="customer" onclick="selectSignupRole('customer',this)">👤 Customer</button>
+          <button class="role-btn" data-signup-role="driver" onclick="selectSignupRole('driver',this)">🚙 Driver Partner</button>
+        </div>
+
+        <form id="signupForm" onsubmit="handleSignup(event)">
+          <div class="form-group" style="margin-bottom: 10px;">
+            <label class="form-label" for="signupName">Full Name</label>
+            <div class="input-icon-wrap">
+              <span class="i-icon">👤</span>
+              <input type="text" id="signupName" class="form-control" placeholder="John Doe" required/>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 10px;">
+            <label class="form-label" for="signupEmail">Email Address</label>
+            <div class="input-icon-wrap">
+              <span class="i-icon">✉️</span>
+              <input type="email" id="signupEmail" class="form-control" placeholder="john@example.com" required/>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 10px;">
+            <label class="form-label" for="signupPhone">Phone Number</label>
+            <div class="input-icon-wrap">
+              <span class="i-icon">📞</span>
+              <input type="tel" id="signupPhone" class="form-control" placeholder="9876543210" required/>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 10px;">
+            <label class="form-label" for="signupLicense">License Number</label>
+            <div class="input-icon-wrap">
+              <span class="i-icon">🪪</span>
+              <input type="text" id="signupLicense" class="form-control" placeholder="KA-DL-101" required/>
+            </div>
+          </div>
+
+          <!-- Customer Fields -->
+          <div id="customerFields">
+            <div class="form-group" style="margin-bottom: 10px;">
+              <label class="form-label" for="signupAddress">Address</label>
+              <div class="input-icon-wrap">
+                <span class="i-icon">📍</span>
+                <input type="text" id="signupAddress" class="form-control" placeholder="BTM Layout, Bengaluru"/>
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom: 14px;">
+              <label class="form-label" for="signupWallet">Initial Wallet Deposit (₹)</label>
+              <div class="input-icon-wrap">
+                <span class="i-icon">💰</span>
+                <input type="number" id="signupWallet" class="form-control" placeholder="500" min="0" value="500"/>
+              </div>
+            </div>
+          </div>
+
+          <!-- Driver Fields -->
+          <div id="driverFields" style="display: none;">
+            <div class="form-group" style="margin-bottom: 10px;">
+              <label class="form-label" for="signupExp">Experience (Years)</label>
+              <div class="input-icon-wrap">
+                <span class="i-icon">⏳</span>
+                <input type="number" id="signupExp" class="form-control" placeholder="3" min="0"/>
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom: 14px;">
+              <label class="form-label" for="signupBranch">Home Branch</label>
+              <div class="input-icon-wrap">
+                <span class="i-icon">🏢</span>
+                <select id="signupBranch" class="form-control" style="padding-left: 42px;">
+                  <!-- Dynamically populated -->
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="signupBtn"
+                  style="width:100%; justify-content:center; padding:12px; font-size:0.95rem; margin-top:4px;">
+            Register Account →
+          </button>
+        </form>
+
+        <p style="text-align:center; margin-top: 14px; font-size: 0.85rem; color: var(--text-secondary);">
+          Already have an account? <span style="color: var(--primary); font-weight: 700; cursor: pointer; text-decoration: underline;" onclick="toggleAuthMode('login')">Sign In</span>
+        </p>
+      </div>
+
+      <!-- Footer Portal Navigation -->
+      <div style="text-align:center;margin-top:16px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.07)">
+        <span style="font-size:0.8rem;color:var(--text-muted)">Portals: </span>
+        <a href="customer-portal.html"
+           style="font-size:0.8rem;color:var(--primary);font-weight:700;text-decoration:none;margin-right:12px">
+          Customer Portal →
+        </a>
+        <a href="driver-portal.html"
+           style="font-size:0.8rem;color:var(--accent);font-weight:700;text-decoration:none">
+          Driver Portal →
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="js/data.js"></script>
+  <script>
+    let currentRole = 'admin';
+    let currentSignupRole = 'customer';
+
+    function selectRole(role, el) {
+      currentRole = role;
+      document.querySelectorAll('#roleSelector .role-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      if (role === 'admin') {
+        document.getElementById('loginEmail').value = 'admin@smartride.com';
+        document.getElementById('loginPass').value  = 'admin123';
+      } else if (role === 'customer') {
+        document.getElementById('loginEmail').value = 'aarav@example.com';
+        document.getElementById('loginPass').value  = 'pass123';
+      } else {
+        document.getElementById('loginEmail').value = 'ravi@example.com';
+        document.getElementById('loginPass').value  = 'pass123';
+      }
+    }
+
+    function selectSignupRole(role, el) {
+      currentSignupRole = role;
+      document.querySelectorAll('#signupRoleSelector .role-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      if (role === 'customer') {
+        document.getElementById('customerFields').style.display = 'block';
+        document.getElementById('driverFields').style.display = 'none';
+        document.getElementById('signupExp').required = false;
+        document.getElementById('signupBranch').required = false;
+      } else {
+        document.getElementById('customerFields').style.display = 'none';
+        document.getElementById('driverFields').style.display = 'block';
+        document.getElementById('signupExp').required = true;
+        document.getElementById('signupBranch').required = true;
+      }
+    }
+
+    function toggleAuthMode(mode) {
+      if (mode === 'signup') {
+        document.getElementById('loginFormContainer').style.display = 'none';
+        document.getElementById('signupFormContainer').style.display = 'block';
+        populateBranches();
+      } else {
+        document.getElementById('loginFormContainer').style.display = 'block';
+        document.getElementById('signupFormContainer').style.display = 'none';
+      }
+    }
+
+    function populateBranches() {
+      const select = document.getElementById('signupBranch');
+      if (select && typeof DB !== 'undefined' && DB.branches) {
+        select.innerHTML = DB.branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+      }
+    }
+
+    function fillDemo(email, pass, role) {
+      document.getElementById('loginEmail').value = email;
+      document.getElementById('loginPass').value  = pass;
+      document.querySelectorAll('#roleSelector .role-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.role === role);
+      });
+      currentRole = role;
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const btn = document.getElementById('loginBtn');
+      const email = document.getElementById('loginEmail').value.trim();
+      const pass = document.getElementById('loginPass').value.trim();
+      btn.textContent = 'Signing in…';
+      btn.disabled = true;
+
+      setTimeout(() => {
+        if (currentRole === 'admin') {
+          if (email.toLowerCase() === 'admin@smartride.com' && pass === 'admin123') {
+            showToast('Login successful! Redirecting…', 'success');
+            setTimeout(() => { window.location.href = 'dashboard.html'; }, 900);
+          } else {
+            showToast('Invalid Admin credentials.', 'error');
+            btn.textContent = 'Sign In →';
+            btn.disabled = false;
+          }
+        } else if (currentRole === 'customer') {
+          const cust = DB.customers.find(c => c.email && c.email.toLowerCase() === email.toLowerCase());
+          if (cust) {
+            showToast('Login successful! Redirecting…', 'success');
+            sessionStorage.setItem('portal_cid', cust.id);
+            setTimeout(() => { window.location.href = 'customer-portal.html'; }, 900);
+          } else {
+            showToast('Customer email not found. Please register.', 'error');
+            btn.textContent = 'Sign In →';
+            btn.disabled = false;
+          }
+        } else if (currentRole === 'driver') {
+          const drv = DB.drivers.find(d => d.email && d.email.toLowerCase() === email.toLowerCase());
+          if (drv) {
+            showToast('Login successful! Redirecting…', 'success');
+            sessionStorage.setItem('portal_did', drv.id);
+            setTimeout(() => { window.location.href = 'driver-portal.html'; }, 900);
+          } else {
+            showToast('Driver email not found. Please register.', 'error');
+            btn.textContent = 'Sign In →';
+            btn.disabled = false;
+          }
+        }
+      }, 600);
+    }
+
+    function handleSignup(e) {
+      e.preventDefault();
+      const name = document.getElementById('signupName').value.trim();
+      const email = document.getElementById('signupEmail').value.trim();
+      const phone = document.getElementById('signupPhone').value.trim();
+      const license = document.getElementById('signupLicense').value.trim();
+
+      if (!name || !email || !phone || !license) {
+        showToast('Please fill all required fields.', 'error');
+        return;
+      }
+
+      // Unique check
+      const custExists = DB.customers.some(c => c.email && c.email.toLowerCase() === email.toLowerCase());
+      const drvExists = DB.drivers.some(d => d.email && d.email.toLowerCase() === email.toLowerCase());
+      if (custExists || drvExists) {
+        showToast('Email address is already registered!', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('signupBtn');
+      btn.textContent = 'Registering…';
+      btn.disabled = true;
+
+      try {
+        if (currentSignupRole === 'customer') {
+          const address = document.getElementById('signupAddress').value.trim();
+          const wallet = Number(document.getElementById('signupWallet').value) || 0;
+          
+          const newCust = { name, phone, email, license, address, wallet, rating: 5.0 };
+          DB.customers.push(newCust); // Syncs synchronously via proxy
+
+          showToast('Customer account created successfully!', 'success');
+          sessionStorage.setItem('portal_cid', newCust.id);
+          setTimeout(() => { window.location.href = 'customer-portal.html'; }, 900);
+        } else {
+          const exp = Number(document.getElementById('signupExp').value) || 0;
+          const branch_id = Number(document.getElementById('signupBranch').value) || null;
+
+          const newDrv = { name, email, license, exp, phone, status: 'Available', rating: 5.0, branch_id, rides: 0 };
+          DB.drivers.push(newDrv); // Syncs synchronously via proxy
+
+          showToast('Driver profile registered successfully!', 'success');
+          sessionStorage.setItem('portal_did', newDrv.id);
+          setTimeout(() => { window.location.href = 'driver-portal.html'; }, 900);
+        }
+      } catch (err) {
+        console.error('Signup error:', err);
+        showToast('Registration failed. Please try again.', 'error');
+        btn.textContent = 'Register Account →';
+        btn.disabled = false;
+      }
+    }
+
+    function showToast(msg, type='info') {
+      const c = document.getElementById('toastContainer');
+      const t = document.createElement('div');
+      t.className = `toast ${type}`;
+      t.innerHTML = `<span>${type==='success'?'✅':type==='error'?'❌':'ℹ️'}</span><span>${msg}</span>`;
+      c.appendChild(t);
+      setTimeout(() => t.remove(), 4200);
+    }
+  </script>
+</body>
+</html>

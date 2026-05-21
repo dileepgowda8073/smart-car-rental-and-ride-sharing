@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Vehicles — SmartRide</title>
+  <meta name="description" content="Manage your car rental fleet — view, add, and update vehicle status."/>
+  <link rel="stylesheet" href="css/style.css"/>
+  <style>
+    .vehicle-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+    .vehicle-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 22px;
+      transition: var(--transition);
+      position: relative;
+      overflow: hidden;
+    }
+    .vehicle-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: var(--grad, linear-gradient(90deg, var(--primary), var(--accent)));
+    }
+    .vehicle-card:hover { border-color: var(--border-active); transform: translateY(-3px); box-shadow: var(--shadow-md); }
+    .vehicle-emoji { font-size: 2.5rem; margin-bottom: 12px; }
+    .vehicle-name  { font-size: 1.05rem; font-weight: 700; margin-bottom: 4px; }
+    .vehicle-number{ font-size: 0.78rem; color: var(--text-muted); font-family: monospace; }
+    .vehicle-specs { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0; }
+    .spec-chip {
+      background: var(--bg-card2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 10px;
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+    }
+    .vehicle-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <div class="main-content">
+    <header class="topbar">
+      <span class="topbar-title">🚗 Fleet Management</span>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm" onclick="openModal('addVehicleModal')">+ Add Vehicle</button>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <div class="page-header">
+        <h1>Vehicle Fleet</h1>
+        <p>Monitor and manage all vehicles across branches.</p>
+      </div>
+
+      <!-- KPIs -->
+      <div class="grid-4 mb-24" id="vKpis"></div>
+
+      <!-- Filter Bar -->
+      <div class="filter-bar">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" class="form-control" id="vSearch" placeholder="Search brand, model, number…" oninput="renderVehicles()"/>
+        </div>
+        <select class="form-control" id="vStatus" onchange="renderVehicles()" style="width:auto;min-width:160px">
+          <option value="">All Statuses</option>
+          <option>Available</option><option>Booked</option><option>Under Maintenance</option>
+        </select>
+        <select class="form-control" id="vType" onchange="renderVehicles()" style="width:auto;min-width:150px">
+          <option value="">All Types</option>
+          <option>Hatchback</option><option>Sedan</option><option>SUV</option><option>Luxury</option>
+        </select>
+        <select class="form-control" id="vFuel" onchange="renderVehicles()" style="width:auto;min-width:140px">
+          <option value="">All Fuels</option>
+          <option>Petrol</option><option>Diesel</option><option>Electric</option><option>Hybrid</option>
+        </select>
+        <!-- View toggle -->
+        <button class="btn btn-ghost btn-sm" id="toggleViewBtn" onclick="toggleView()">📋 Table View</button>
+      </div>
+
+      <!-- Card View (default) -->
+      <div id="cardView" class="vehicle-grid"></div>
+
+      <!-- Table View (hidden by default) -->
+      <div id="tableView" class="hidden card" style="padding:0">
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th><th>Number</th><th>Brand / Model</th><th>Type</th>
+                <th>Fuel</th><th>Seats</th><th>Branch</th><th>Status</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="vehicleTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Vehicle Modal -->
+<div class="modal-overlay" id="addVehicleModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>🚗 Add New Vehicle</h3>
+      <button class="modal-close" onclick="closeModal('addVehicleModal')">✕</button>
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label class="form-label">Vehicle Number</label>
+        <input type="text" class="form-control" id="av_num" placeholder="KA01AB1234"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Brand</label>
+        <input type="text" class="form-control" id="av_brand" placeholder="e.g. Hyundai"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Model</label>
+        <input type="text" class="form-control" id="av_model" placeholder="e.g. Creta"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Vehicle Type</label>
+        <select class="form-control" id="av_type">
+          <option>Hatchback</option><option>Sedan</option><option>SUV</option><option>Luxury</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Fuel Type</label>
+        <select class="form-control" id="av_fuel">
+          <option>Petrol</option><option>Diesel</option><option>Electric</option><option>Hybrid</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Seating Capacity</label>
+        <input type="number" class="form-control" id="av_seats" min="2" max="12" value="5"/>
+      </div>
+      <div class="form-group" style="grid-column:1/-1">
+        <label class="form-label">Branch</label>
+        <select class="form-control" id="av_branch"></select>
+      </div>
+    </div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="addVehicle()">✅ Add Vehicle</button>
+  </div>
+</div>
+
+<!-- Vehicle Detail Modal -->
+<div class="modal-overlay" id="vehicleDetailModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="vd_title">Vehicle Details</h3>
+      <button class="modal-close" onclick="closeModal('vehicleDetailModal')">✕</button>
+    </div>
+    <div id="vd_body"></div>
+    <div style="margin-top:20px;display:flex;gap:10px" id="vd_actions"></div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+<script src="js/shared.js"></script>
+<script src="js/data.js"></script>
+<script>
+injectSidebar('vehicles');
+
+// Populate branch select
+const avBranch = document.getElementById('av_branch');
+DB.branches.forEach(b => avBranch.innerHTML += `<option value="${b.id}">${b.name}</option>`);
+
+// KPIs
+function buildKpis() {
+  const avail = DB.vehicles.filter(v=>v.status==='Available').length;
+  const booked = DB.vehicles.filter(v=>v.status==='Booked').length;
+  const maint  = DB.vehicles.filter(v=>v.status==='Under Maintenance').length;
+  const kpis = [
+    { icon:'🚗', label:'Total Fleet',       val: DB.vehicles.length,      grad:'linear-gradient(90deg,#6C63FF,#9D8DFF)', bg:'rgba(108,99,255,0.15)' },
+    { icon:'✅', label:'Available',          val: avail,                   grad:'linear-gradient(90deg,#43E97B,#38D96C)', bg:'rgba(67,233,123,0.15)' },
+    { icon:'📋', label:'Currently Booked',  val: booked,                  grad:'linear-gradient(90deg,#FFB347,#FFC96F)', bg:'rgba(255,179,71,0.15)' },
+    { icon:'🔧', label:'Under Maintenance', val: maint,                   grad:'linear-gradient(90deg,#FF6584,#FF8FA3)', bg:'rgba(255,101,132,0.15)' },
+  ];
+  document.getElementById('vKpis').innerHTML = kpis.map(k=>`
+    <div class="stat-card" style="--grad:${k.grad};--icon-bg:${k.bg}">
+      <div class="stat-icon">${k.icon}</div>
+      <div class="stat-value">${k.val}</div>
+      <div class="stat-label">${k.label}</div>
+    </div>`).join('');
+}
+buildKpis();
+
+const typeEmoji = { Hatchback:'🚙', Sedan:'🚗', SUV:'🚘', Luxury:'🏎️' };
+const typeGrad  = {
+  Hatchback: 'linear-gradient(90deg,#6C63FF,#9D8DFF)',
+  Sedan:     'linear-gradient(90deg,#43E97B,#38D96C)',
+  SUV:       'linear-gradient(90deg,#FFB347,#FFC96F)',
+  Luxury:    'linear-gradient(90deg,#FF6584,#FF8FA3)'
+};
+
+let isTableView = false;
+function toggleView() {
+  isTableView = !isTableView;
+  document.getElementById('cardView').classList.toggle('hidden', isTableView);
+  document.getElementById('tableView').classList.toggle('hidden', !isTableView);
+  document.getElementById('toggleViewBtn').textContent = isTableView ? '🃏 Card View' : '📋 Table View';
+  renderVehicles();
+}
+
+function renderVehicles() {
+  const q  = document.getElementById('vSearch').value.toLowerCase();
+  const st = document.getElementById('vStatus').value;
+  const ty = document.getElementById('vType').value;
+  const fu = document.getElementById('vFuel').value;
+
+  const filtered = DB.vehicles.filter(v => {
+    const label = `${v.brand} ${v.model} ${v.number}`.toLowerCase();
+    return (!q || label.includes(q)) && (!st || v.status===st) && (!ty || v.type===ty) && (!fu || v.fuel===fu);
+  });
+
+  if (!isTableView) {
+    document.getElementById('cardView').innerHTML = filtered.map(v=>`
+      <div class="vehicle-card" style="--grad:${typeGrad[v.type]||'linear-gradient(90deg,#6C63FF,#9D8DFF)'}" onclick="showVehicleDetail(${v.id})">
+        <div class="vehicle-emoji">${typeEmoji[v.type]||'🚗'}</div>
+        <div class="vehicle-name">${v.brand} ${v.model}</div>
+        <div class="vehicle-number">${v.number}</div>
+        <div class="vehicle-specs">
+          <span class="spec-chip">⚡ ${v.fuel}</span>
+          <span class="spec-chip">💺 ${v.seats} seats</span>
+          <span class="spec-chip">🏷️ ${v.type}</span>
+          <span class="spec-chip">🏢 ${DB.getBranchName(v.branch_id)}</span>
+        </div>
+        <div class="vehicle-footer">
+          ${statusBadge(v.status)}
+          <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();showVehicleDetail(${v.id})">Manage</button>
+        </div>
+      </div>`).join('') || '<div style="color:var(--text-muted);padding:40px;text-align:center">No vehicles found</div>';
+  } else {
+    document.getElementById('vehicleTableBody').innerHTML = filtered.map(v=>`
+      <tr>
+        <td><code style="color:var(--primary)">${v.id}</code></td>
+        <td><code style="font-size:0.82rem">${v.number}</code></td>
+        <td><strong>${v.brand}</strong> ${v.model}</td>
+        <td>${v.type}</td>
+        <td>${v.fuel}</td>
+        <td>${v.seats}</td>
+        <td style="font-size:0.82rem;color:var(--text-secondary)">${DB.getBranchName(v.branch_id)}</td>
+        <td>${statusBadge(v.status)}</td>
+        <td><button class="btn btn-ghost btn-sm" onclick="showVehicleDetail(${v.id})">Manage</button></td>
+      </tr>`).join('');
+  }
+}
+renderVehicles();
+
+function showVehicleDetail(id) {
+  const v = DB.vehicles.find(x=>x.id===id);
+  if(!v) return;
+  document.getElementById('vd_title').textContent = `${v.brand} ${v.model}`;
+  document.getElementById('vd_body').innerHTML = `
+    <div style="font-size:3rem;text-align:center;margin-bottom:16px">${typeEmoji[v.type]||'🚗'}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      ${['Number:'+v.number,'Type:'+v.type,'Brand:'+v.brand,'Fuel:'+v.fuel,'Model:'+v.model,'Seats:'+v.seats,'Branch:'+DB.getBranchName(v.branch_id),'Status:'+v.status].map(x=>{
+        const [l,val]=x.split(':'); return `<div style="background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;padding:12px"><div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px;text-transform:uppercase">${l}</div><div style="font-weight:600">${val}</div></div>`;
+      }).join('')}
+    </div>`;
+  const statusOpts = ['Available','Booked','Under Maintenance'].filter(s=>s!==v.status);
+  document.getElementById('vd_actions').innerHTML = statusOpts.map(s=>`
+    <button class="btn btn-ghost btn-sm" onclick="changeVehicleStatus(${id},'${s}')">→ ${s}</button>`).join('') +
+    `<button class="btn btn-ghost btn-sm" onclick="closeModal('vehicleDetailModal')">Close</button>`;
+  openModal('vehicleDetailModal');
+}
+
+function changeVehicleStatus(id, status) {
+  const v = DB.vehicles.find(x=>x.id===id);
+  if(v) v.status = status;
+  closeModal('vehicleDetailModal');
+  buildKpis();
+  renderVehicles();
+  showToast(`Vehicle status updated to ${status}`, 'success');
+}
+
+function addVehicle() {
+  const num   = document.getElementById('av_num').value.trim();
+  const brand = document.getElementById('av_brand').value.trim();
+  const model = document.getElementById('av_model').value.trim();
+  const type  = document.getElementById('av_type').value;
+  const fuel  = document.getElementById('av_fuel').value;
+  const seats = +document.getElementById('av_seats').value;
+  const bid   = +document.getElementById('av_branch').value;
+  if (!num || !brand || !model) { showToast('Please fill all required fields', 'error'); return; }
+  const id = DB.vehicles.length + 1;
+  DB.vehicles.push({ id, number:num, brand, model, type, fuel, seats, status:'Available', branch_id:bid });
+  closeModal('addVehicleModal');
+  buildKpis();
+  renderVehicles();
+  showToast(`${brand} ${model} added to fleet`, 'success');
+}
+</script>
+</body>
+</html>
